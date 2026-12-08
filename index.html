@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body class="lcd-day">
+<body class="palette-lime">
   <!-- Subtle LCD pixel matrix & scanline overlay -->
   <div class="lcd-grid-overlay" aria-hidden="true"></div>
   <div class="lcd-vignette" aria-hidden="true"></div>
@@ -31,9 +31,9 @@
           <span class="hud-tag">3310</span>
         </div>
 
-        <!-- Iconic top-left pixel face + red pixel accent -->
-        <div class="pixel-mascot" title="3310 OS Ready">
-          <svg viewBox="0 0 14 10" class="pixel-svg mascot-svg" shape-rendering="crispEdges" aria-hidden="true">
+        <!-- Reactive pixel mascot + red pixel accent -->
+        <div class="pixel-mascot" id="pixel-mascot" title="3310 OS Ready">
+          <svg viewBox="0 0 14 10" id="mascot-svg" class="pixel-svg mascot-svg" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="0" y="0" width="14" height="2" />
             <rect x="0" y="2" width="2" height="6" />
             <rect x="12" y="2" width="2" height="6" />
@@ -56,19 +56,19 @@
         <button id="sound-toggle" class="hud-btn" type="button" aria-pressed="true" title="Toggle 8-bit Sound Effects">
           SFX: <span id="sound-state">ON</span>
         </button>
-        <button id="backlight-toggle" class="hud-btn" type="button" aria-pressed="false" title="Toggle LCD Backlight">
-          <span id="backlight-state">DAY</span>
+        <button id="backlight-toggle" class="hud-btn" type="button" title="Cycle LCD Palette (Lime / Night / Amber / Mono)">
+          <span id="backlight-state">LIME</span>
         </button>
-        <div class="battery-meter" title="Session Energy">
+        <div class="battery-meter" id="battery-meter" title="Streak Power">
           <svg viewBox="0 0 18 12" class="pixel-svg battery-icon" shape-rendering="crispEdges" aria-hidden="true">
             <rect x="0" y="3" width="2" height="6" />
             <rect x="2" y="1" width="15" height="2" />
             <rect x="2" y="9" width="15" height="2" />
             <rect x="15" y="3" width="2" height="6" />
-            <rect x="4" y="4" width="2" height="4" class="bat-bar" />
-            <rect x="7" y="4" width="2" height="4" class="bat-bar" />
-            <rect x="10" y="4" width="2" height="4" class="bat-bar" />
-            <rect x="13" y="4" width="1" height="4" class="bat-bar" />
+            <rect x="4" y="4" width="2" height="4" class="bat-bar" data-bar="1" />
+            <rect x="7" y="4" width="2" height="4" class="bat-bar" data-bar="2" />
+            <rect x="10" y="4" width="2" height="4" class="bat-bar" data-bar="3" />
+            <rect x="13" y="4" width="1" height="4" class="bat-bar" data-bar="4" />
           </svg>
         </div>
       </div>
@@ -133,6 +133,26 @@
 
         <!-- Mode Selection Panel -->
         <div class="command-deck">
+          <!-- Match Modifiers: Rule Set & Blitz Timer -->
+          <div class="modifiers-bar">
+            <div class="modifier-group" role="group" aria-label="Game Rule Mode">
+              <span class="mod-label">RULE:</span>
+              <button class="mod-btn active" type="button" data-rule="classic" title="Classic 3x3 Tic-Tac-Toe">
+                CLASSIC
+              </button>
+              <button class="mod-btn" type="button" data-rule="infinite" title="Max 3 marks per player: oldest mark vanishes on 4th move (no draws!)">
+                ∞ 3-MARK
+              </button>
+            </div>
+
+            <div class="modifier-group" role="group" aria-label="Blitz Turn Timer">
+              <span class="mod-label">BLITZ:</span>
+              <button id="blitz-toggle-btn" class="mod-btn" type="button" aria-pressed="false" title="5-second countdown per turn">
+                OFF
+              </button>
+            </div>
+          </div>
+
           <div class="mode-grid">
             <button id="mode-1v1-btn" class="pixel-card-btn" type="button">
               <div class="card-badge">MODE 01</div>
@@ -210,6 +230,7 @@
         <!-- Active Match Header Banner -->
         <div class="arena-top-strip">
           <div class="mode-pill" id="active-mode-badge">1V1 DUEL</div>
+          <div class="rule-pill" id="active-rule-badge">CLASSIC</div>
           <div class="streak-pill" id="streak-badge">STREAK: 0</div>
           <div class="round-pill">ROUND <span id="round-counter">1</span></div>
         </div>
@@ -239,6 +260,17 @@
         <!-- Status LCD Banner -->
         <div id="status-banner" class="status-banner" role="status" aria-live="polite">
           <span id="status-text">PLAYER X TURN</span>
+        </div>
+
+        <!-- Blitz 5s Countdown Bar -->
+        <div id="blitz-bar-wrap" class="blitz-bar-wrap hidden" aria-label="Turn Countdown">
+          <div class="blitz-meta">
+            <span>BLITZ TIMER</span>
+            <span id="blitz-seconds">5.0S</span>
+          </div>
+          <div class="blitz-track">
+            <div id="blitz-fill" class="blitz-fill"></div>
+          </div>
         </div>
 
         <!-- 3x3 Pixel LCD Grid -->

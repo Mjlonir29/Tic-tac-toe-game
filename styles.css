@@ -22,7 +22,7 @@
 }
 
 /* Backlight Night LCD Mode */
-body.lcd-night {
+body.palette-night {
   --lcd-bg: #0f2417;
   --lcd-bg-dim: #0a1910;
   --lcd-ink: #7cff6b;
@@ -32,6 +32,32 @@ body.lcd-night {
   --lcd-panel-bg: rgba(15, 36, 23, 0.94);
   --lcd-inverted-bg: #7cff6b;
   --lcd-inverted-ink: #0f2417;
+}
+
+/* Retro Amber CRT Mode */
+body.palette-amber {
+  --lcd-bg: #241504;
+  --lcd-bg-dim: #190e02;
+  --lcd-ink: #ffb32c;
+  --lcd-ghost: rgba(255, 179, 44, 0.24);
+  --lcd-grid-line: rgba(255, 179, 44, 0.075);
+  --lcd-accent-red: #ff5733;
+  --lcd-panel-bg: rgba(36, 21, 4, 0.94);
+  --lcd-inverted-bg: #ffb32c;
+  --lcd-inverted-ink: #241504;
+}
+
+/* Pocket Silver / Greyscale LCD Mode */
+body.palette-mono {
+  --lcd-bg: #cfd6c4;
+  --lcd-bg-dim: #b9c2ae;
+  --lcd-ink: #1e231a;
+  --lcd-ghost: rgba(30, 35, 26, 0.24);
+  --lcd-grid-line: rgba(30, 35, 26, 0.08);
+  --lcd-accent-red: #c9342b;
+  --lcd-panel-bg: rgba(207, 214, 196, 0.94);
+  --lcd-inverted-bg: #1e231a;
+  --lcd-inverted-ink: #cfd6c4;
 }
 
 *,
@@ -164,6 +190,10 @@ body {
   height: 18px;
 }
 
+.bat-bar.dim {
+  opacity: 0.16;
+}
+
 .hud-btn {
   font-family: var(--font-pixel);
   font-size: 0.62rem;
@@ -278,6 +308,49 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.modifiers-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 3px solid var(--lcd-ink);
+  background: var(--lcd-bg-dim);
+  box-shadow: var(--pixel-shadow-sm);
+}
+
+.modifier-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mod-label {
+  font-size: 0.6rem;
+}
+
+.mod-btn {
+  font-family: var(--font-pixel);
+  font-size: 0.58rem;
+  color: var(--lcd-ink);
+  background: var(--lcd-bg);
+  border: 3px solid var(--lcd-ink);
+  padding: 6px 10px;
+  cursor: pointer;
+  transition: transform 0.08s steps(2), background-color 0.08s steps(2);
+}
+
+.mod-btn:hover {
+  transform: translate(-1px, -1px);
+}
+
+.mod-btn.active {
+  background: var(--lcd-inverted-bg);
+  color: var(--lcd-inverted-ink);
 }
 
 .mode-grid {
@@ -578,6 +651,7 @@ body {
 }
 
 .mode-pill,
+.rule-pill,
 .streak-pill,
 .round-pill {
   border: 3px solid var(--lcd-ink);
@@ -662,6 +736,43 @@ body {
 
 .status-banner.win-flash {
   animation: winBannerFlash 0.5s steps(2) 4;
+}
+
+/* Blitz Countdown Bar */
+.blitz-bar-wrap {
+  width: 100%;
+  border: 3px solid var(--lcd-ink);
+  padding: 7px 10px;
+  background: var(--lcd-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.blitz-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.56rem;
+}
+
+.blitz-track {
+  width: 100%;
+  height: 12px;
+  border: 2px solid var(--lcd-ink);
+  background: var(--lcd-bg-dim);
+  padding: 2px;
+}
+
+.blitz-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--lcd-ink);
+  transition: width 0.08s linear;
+}
+
+.blitz-fill.critical {
+  background: var(--lcd-accent-red);
+  animation: blinkStep 0.35s steps(2) infinite;
 }
 
 /* 3x3 Pixel Board */
@@ -757,6 +868,27 @@ body {
 
 .cell.win-cell .glyph-svg {
   fill: var(--lcd-inverted-ink);
+}
+
+/* Expiring Mark Warning in Infinite 3-Mark Mode */
+.cell.expiring-mark {
+  outline: 4px dashed var(--lcd-accent-red);
+  outline-offset: -6px;
+}
+
+.cell.expiring-mark .glyph-svg {
+  animation: expiringBlink 0.65s steps(2) infinite;
+}
+
+.cell.expiring-mark::before {
+  content: 'NEXT OUT';
+  position: absolute;
+  bottom: 3px;
+  right: 4px;
+  font-family: var(--font-lcd);
+  font-size: 0.85rem;
+  color: var(--lcd-accent-red);
+  pointer-events: none;
 }
 
 /* Win Strike Line */
@@ -874,6 +1006,11 @@ body {
 @keyframes blinkStep {
   0%, 49% { opacity: 1; }
   50%, 100% { opacity: 0.15; }
+}
+
+@keyframes expiringBlink {
+  0%, 49% { opacity: 0.95; }
+  50%, 100% { opacity: 0.25; }
 }
 
 @keyframes ledPulse {

@@ -1,7 +1,7 @@
 'use strict';
 
 /* ==========================================================================
-   TIC-TAC-3310 // Retro LCD Game Engine, 3-Tier AI, 8-Bit Synth & Scoreboard
+   TIC-TAC-3310 // Retro LCD Engine: Classic & Infinite 3-Mark, Blitz, 3-Tier AI
    ========================================================================== */
 
 const WINNING_COMBOS = [
@@ -14,6 +14,16 @@ const WINNING_COMBOS = [
   { cells: [0, 4, 8], line: [24, 24, 276, 276] },
   { cells: [2, 4, 6], line: [276, 24, 24, 276] }
 ];
+
+const PALETTES = [
+  { id: 'lime', label: 'LIME' },
+  { id: 'night', label: 'NIGHT' },
+  { id: 'amber', label: 'AMBER' },
+  { id: 'mono', label: 'MONO' }
+];
+
+const BLITZ_DURATION_MS = 5000;
+const MAX_INFINITE_DEPTH = 7;
 
 /* --------------------------------------------------------------------------
    Web Audio 8-Bit Chiptune Synthesizer (Zero external assets required)
@@ -79,6 +89,20 @@ class RetroAudio {
     }
   }
 
+  playVanish() {
+    this.playTone(460, 0.04, 0, 'triangle', 0.06);
+    this.playTone(280, 0.05, 0.035, 'triangle', 0.05);
+  }
+
+  playTick() {
+    this.playTone(1240, 0.035, 0, 'square', 0.045);
+  }
+
+  playTimeout() {
+    this.playTone(260, 0.08, 0, 'sawtooth', 0.065);
+    this.playTone(180, 0.12, 0.07, 'sawtooth', 0.065);
+  }
+
   playWin() {
     const fanfare = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
     const times = [0, 0.08, 0.16, 0.24, 0.36, 0.45];
@@ -136,16 +160,22 @@ let sessionStats = createInitialStats();
    Active Game State
    -------------------------------------------------------------------------- */
 const state = {
-  screen: 'landing', // 'landing' | 'game'
-  mode: 'pvp',       // 'pvp' | 'ai'
-  aiLevel: 'medium', // 'easy' | 'medium' | 'hard'
-  humanSide: 'X',    // 'X' | 'O' (used in AI mode)
+  screen: 'landing',     // 'landing' | 'game'
+  mode: 'pvp',           // 'pvp' | 'ai'
+  rule: 'classic',       // 'classic' | 'infinite'
+  blitzEnabled: false,
+  paletteIndex: 0,
+  aiLevel: 'medium',     // 'easy' | 'medium' | 'hard'
+  humanSide: 'X',        // 'X' | 'O'
   board: Array(9).fill(''),
+  moveQueues: { X: [], O: [] },
   currentPlayer: 'X',
   gameOver: false,
   aiThinking: false,
   roundToken: 0,
-  aiTimerId: null
+  aiTimerId: null,
+  blitzTimerId: null,
+  blitzLastTickBucket: null
 };
 
 /* --------------------------------------------------------------------------
@@ -160,7 +190,12 @@ const dom = {
   soundState: document.getElementById('sound-state'),
   backlightToggle: document.getElementById('backlight-toggle'),
   backlightState: document.getElementById('backlight-state'),
+  mascotSvg: document.getElementById('mascot-svg'),
+  pixelMascot: document.getElementById('pixel-mascot'),
+  batBars: Array.from(document.querySelectorAll('.bat-bar')),
 
+  ruleBtns: document.querySelectorAll('[data-rule]'),
+  blitzToggleBtn: document.getElementById('blitz-toggle-btn'),
   mode1v1Btn: document.getElementById('mode-1v1-btn'),
   modeAiBtn: document.getElementById('mode-ai-btn'),
   aiConfigPanel: document.getElementById('ai-config-panel'),
@@ -173,6 +208,7 @@ const dom = {
   skylineBlocks: document.getElementById('skyline-blocks'),
 
   activeModeBadge: document.getElementById('active-mode-badge'),
+  activeRuleBadge: document.getElementById('active-rule-badge'),
   streakBadge: document.getElementById('streak-badge'),
   roundCounter: document.getElementById('round-counter'),
   labelP1: document.getElementById('label-p1'),
@@ -187,6 +223,10 @@ const dom = {
   statusBanner: document.getElementById('status-banner'),
   statusText: document.getElementById('status-text'),
 
+  blitzBarWrap: document.getElementById('blitz-bar-wrap'),
+  blitzSeconds: document.getElementById('blitz-seconds'),
+  blitzFill: document.getElementById('blitz-fill'),
+
   boardFrame: document.getElementById('board-frame'),
   cells: Array.from(document.querySelectorAll('.cell')),
   winLine: document.getElementById('win-line'),
@@ -197,6 +237,72 @@ const dom = {
   miniLvlBtns: document.querySelectorAll('.mini-lvl-btn'),
   fxLayer: document.getElementById('pixel-fx-layer')
 };
+
+/* --------------------------------------------------------------------------
+   Reactive Pixel Mascot, Dynamic Battery & Palettes
+   -------------------------------------------------------------------------- */
+const MASCOT_EXPRESSIONS = {
+  idle: `
+    <rect x="3" y="3" width="2" height="2" />
+    <rect x="9" y="3" width="2" height="2" />
+    <rect x="5" y="6" width="4" height="1" />
+  `,
+  thinking: `
+    <rect x="3" y="4" width="3" height="1" />
+    <rect x="8" y="4" width="3" height="1" />
+    <rect x="6" y="6" width="3" height="1" />
+  `,
+  panic: `
+    <rect x="3" y="3" width="2" height="2" />
+    <rect x="9" y="3" width="2" height="2" />
+    <rect x="6" y="5" width="2" height="2" />
+  `,
+  win: `
+    <rect x="2" y="3" width="4" height="2" />
+    <rect x="8" y="3" width="4" height="2" />
+    <rect x="6" y="3" width="2" height="1" />
+    <rect x="4" y="6" width="6" height="1" />
+  `,
+  loss: `
+    <rect x="3" y="3" width="1" height="1" />
+    <rect x="4" y="4" width="1" height="1" />
+    <rect x="9" y="3" width="1" height="1" />
+    <rect x="10" y="4" width="1" height="1" />
+    <rect x="5" y="6" width="4" height="1" />
+  `,
+  draw: `
+    <rect x="3" y="4" width="2" height="1" />
+    <rect x="9" y="4" width="2" height="1" />
+    <rect x="5" y="6" width="4" height="1" />
+  `
+};
+
+function setMascotMood(mood) {
+  const frame = `
+    <rect x="0" y="0" width="14" height="2" />
+    <rect x="0" y="2" width="2" height="6" />
+    <rect x="12" y="2" width="2" height="6" />
+    <rect x="0" y="8" width="14" height="2" />
+  `;
+  dom.mascotSvg.innerHTML = frame + (MASCOT_EXPRESSIONS[mood] || MASCOT_EXPRESSIONS.idle);
+  dom.pixelMascot.title = `3310 Mascot: ${mood.toUpperCase()}`;
+}
+
+function updateBatteryMeter() {
+  const litBars = Math.min(4, 1 + sessionStats.currentStreak);
+  dom.batBars.forEach(bar => {
+    const level = Number(bar.dataset.bar);
+    bar.classList.toggle('dim', level > litBars);
+  });
+}
+
+function applyPalette(index) {
+  state.paletteIndex = index % PALETTES.length;
+  const pal = PALETTES[state.paletteIndex];
+  PALETTES.forEach(p => dom.body.classList.remove(`palette-${p.id}`));
+  dom.body.classList.add(`palette-${pal.id}`);
+  dom.backlightState.textContent = pal.label;
+}
 
 /* --------------------------------------------------------------------------
    Pixel Art Glyphs & Landing Skyline
@@ -256,7 +362,7 @@ function spawnWinParticles() {
 }
 
 /* --------------------------------------------------------------------------
-   Navigation & UI Sync
+   Timers (AI Think & Blitz Turn Countdown)
    -------------------------------------------------------------------------- */
 function cancelPendingAi() {
   if (state.aiTimerId) {
@@ -266,12 +372,89 @@ function cancelPendingAi() {
   state.aiThinking = false;
 }
 
+function stopBlitzTimer() {
+  if (state.blitzTimerId) {
+    clearInterval(state.blitzTimerId);
+    state.blitzTimerId = null;
+  }
+  state.blitzLastTickBucket = null;
+  dom.blitzFill.classList.remove('critical');
+}
+
+function renderBlitzPaused(label = 'CPU') {
+  if (!state.blitzEnabled) {
+    dom.blitzBarWrap.classList.add('hidden');
+    return;
+  }
+  dom.blitzBarWrap.classList.remove('hidden');
+  dom.blitzFill.classList.remove('critical');
+  dom.blitzFill.style.width = '100%';
+  dom.blitzSeconds.textContent = label;
+}
+
+function startBlitzTimer() {
+  stopBlitzTimer();
+  if (!state.blitzEnabled || state.gameOver || state.screen !== 'game') {
+    dom.blitzBarWrap.classList.toggle('hidden', !state.blitzEnabled);
+    return;
+  }
+
+  dom.blitzBarWrap.classList.remove('hidden');
+  const deadline = Date.now() + BLITZ_DURATION_MS;
+  const token = state.roundToken;
+
+  const tick = () => {
+    if (token !== state.roundToken || state.gameOver || state.screen !== 'game') {
+      stopBlitzTimer();
+      return;
+    }
+
+    const remaining = Math.max(0, deadline - Date.now());
+    const pct = (remaining / BLITZ_DURATION_MS) * 100;
+    dom.blitzFill.style.width = `${pct}%`;
+    dom.blitzSeconds.textContent = `${(remaining / 1000).toFixed(1)}S`;
+
+    if (remaining <= 2000 && remaining > 0) {
+      dom.blitzFill.classList.add('critical');
+      setMascotMood('panic');
+      const bucket = Math.ceil(remaining / 500);
+      if (bucket !== state.blitzLastTickBucket) {
+        state.blitzLastTickBucket = bucket;
+        audio.playTick();
+      }
+    }
+
+    if (remaining <= 0) {
+      stopBlitzTimer();
+      handleBlitzTimeout();
+    }
+  };
+
+  tick();
+  state.blitzTimerId = setInterval(tick, 75);
+}
+
+function handleBlitzTimeout() {
+  if (state.gameOver || state.screen !== 'game') return;
+  const available = getAvailableMoves(state.board);
+  if (available.length === 0) return;
+
+  audio.playTimeout();
+  const autoIdx = available[Math.floor(Math.random() * available.length)];
+  applyMove(autoIdx, state.currentPlayer, true);
+}
+
+/* --------------------------------------------------------------------------
+   Navigation & UI Sync
+   -------------------------------------------------------------------------- */
 function showScreen(target) {
   cancelPendingAi();
+  stopBlitzTimer();
   state.roundToken += 1;
   state.screen = target;
 
   if (target === 'landing') {
+    setMascotMood('idle');
     dom.gameScreen.classList.remove('active-screen');
     dom.landingScreen.classList.add('active-screen');
     updateLandingSessionBar();
@@ -330,6 +513,9 @@ function updateScoreboardUI(bumpedBox = null) {
     });
   }
 
+  const ruleText = state.rule === 'infinite' ? '∞ 3-MARK' : 'CLASSIC';
+  dom.activeRuleBadge.textContent = state.blitzEnabled ? `${ruleText} • 5S` : ruleText;
+
   dom.scoreX.textContent = bucket.p1;
   dom.scoreO.textContent = bucket.p2;
   dom.scoreDraw.textContent = bucket.draws;
@@ -339,6 +525,8 @@ function updateScoreboardUI(bumpedBox = null) {
   dom.streakBadge.classList.toggle('hot-streak', sessionStats.currentStreak >= 2);
   dom.bestStreakLabel.textContent = `BEST STREAK: ${sessionStats.bestStreak}`;
   dom.modeRecordDetail.textContent = `TOTAL SESSION ROUNDS: ${sessionStats.totalRounds} (KEPT UNTIL REFRESH)`;
+
+  updateBatteryMeter();
 
   if (bumpedBox) {
     bumpedBox.classList.remove('score-bump');
@@ -375,13 +563,28 @@ function setStatus(text, isWinFlash = false) {
   }
 }
 
-function updateTurnStatus() {
+function refreshExpiringHighlight() {
+  dom.cells.forEach(c => c.classList.remove('expiring-mark'));
+  if (state.rule !== 'infinite' || state.gameOver) return;
+
+  const queue = state.moveQueues[state.currentPlayer];
+  if (queue.length >= 3) {
+    dom.cells[queue[0]].classList.add('expiring-mark');
+  }
+}
+
+function updateTurnStatus(wasTimeout = false) {
+  const timeoutPrefix = wasTimeout ? 'TIME OUT! ' : '';
+
   if (state.mode === 'pvp') {
-    setStatus(`PLAYER ${state.currentPlayer} TURN`);
+    setStatus(`${timeoutPrefix}PLAYER ${state.currentPlayer} TURN`);
+    setMascotMood('idle');
   } else if (state.currentPlayer === state.humanSide) {
-    setStatus(`YOUR TURN (${state.humanSide})`);
+    setStatus(`${timeoutPrefix}YOUR TURN (${state.humanSide})`);
+    setMascotMood('idle');
   } else {
-    setStatus(`CPU ${state.aiLevel.toUpperCase()} THINKING...`);
+    setStatus(`${timeoutPrefix}CPU ${state.aiLevel.toUpperCase()} THINKING...`);
+    setMascotMood('thinking');
   }
 
   dom.cells.forEach(cell => {
@@ -392,11 +595,12 @@ function updateTurnStatus() {
     cell.classList.toggle('locked', !canInteract);
   });
 
+  refreshExpiringHighlight();
   updateTurnHighlight();
 }
 
 /* --------------------------------------------------------------------------
-   Game Lifecycle & Board Rendering
+   Game Lifecycle & Infinite 3-Mark Simulation
    -------------------------------------------------------------------------- */
 function startMatch(mode) {
   state.mode = mode;
@@ -407,8 +611,10 @@ function startMatch(mode) {
 
 function startNewRound(playSound = true) {
   cancelPendingAi();
+  stopBlitzTimer();
   state.roundToken += 1;
   state.board = Array(9).fill('');
+  state.moveQueues = { X: [], O: [] };
   state.currentPlayer = 'X';
   state.gameOver = false;
 
@@ -420,17 +626,21 @@ function startNewRound(playSound = true) {
   dom.winLine.setAttribute('y2', '0');
 
   dom.cells.forEach(cell => {
-    cell.classList.remove('occupied', 'win-cell', 'locked');
+    cell.classList.remove('occupied', 'win-cell', 'locked', 'expiring-mark');
     cell.querySelector('.glyph-slot').innerHTML = '';
   });
 
+  setMascotMood('idle');
   updateScoreboardUI();
   updateTurnStatus();
 
   if (playSound) audio.playReset();
 
   if (state.mode === 'ai' && state.currentPlayer === getAiSide()) {
+    renderBlitzPaused('CPU');
     scheduleAiMove();
+  } else {
+    startBlitzTimer();
   }
 }
 
@@ -440,8 +650,30 @@ function findWinCombo(board, mark) {
   ) || null;
 }
 
-function applyMove(index, mark) {
-  state.board[index] = mark;
+function applyMoveOnData(board, queues, index, mark, rule) {
+  let removedIdx = null;
+  if (rule === 'infinite' && queues[mark].length >= 3) {
+    removedIdx = queues[mark].shift();
+    board[removedIdx] = '';
+  }
+  board[index] = mark;
+  if (rule === 'infinite') {
+    queues[mark].push(index);
+  }
+  return removedIdx;
+}
+
+function applyMove(index, mark, wasTimeout = false) {
+  stopBlitzTimer();
+
+  const removedIdx = applyMoveOnData(state.board, state.moveQueues, index, mark, state.rule);
+  if (removedIdx !== null) {
+    const oldCell = dom.cells[removedIdx];
+    oldCell.classList.remove('occupied', 'expiring-mark', 'locked');
+    oldCell.querySelector('.glyph-slot').innerHTML = '';
+    audio.playVanish();
+  }
+
   const cell = dom.cells[index];
   cell.classList.add('occupied', 'locked');
   cell.dataset.preview = '';
@@ -454,22 +686,28 @@ function applyMove(index, mark) {
     return;
   }
 
-  if (state.board.every(c => c !== '')) {
+  if (state.rule === 'classic' && state.board.every(c => c !== '')) {
     handleDraw();
     return;
   }
 
   state.currentPlayer = mark === 'X' ? 'O' : 'X';
-  updateTurnStatus();
+  updateTurnStatus(wasTimeout);
 
   if (state.mode === 'ai' && state.currentPlayer === getAiSide()) {
+    renderBlitzPaused('CPU');
     scheduleAiMove();
+  } else {
+    startBlitzTimer();
   }
 }
 
 function handleWin(winnerMark, winCombo) {
   state.gameOver = true;
   cancelPendingAi();
+  stopBlitzTimer();
+  renderBlitzPaused('DONE');
+  dom.cells.forEach(c => c.classList.remove('expiring-mark'));
 
   winCombo.cells.forEach(i => dom.cells[i].classList.add('win-cell'));
   const [x1, y1, x2, y2] = winCombo.line;
@@ -501,6 +739,7 @@ function handleWin(winnerMark, winCombo) {
     }
     sessionStats.currentStreak += 1;
     sessionStats.bestStreak = Math.max(sessionStats.bestStreak, sessionStats.currentStreak);
+    setMascotMood('win');
     setStatus(`★ PLAYER ${winnerMark} WINS! ★`, true);
     audio.playWin();
     spawnWinParticles();
@@ -511,6 +750,7 @@ function handleWin(winnerMark, winCombo) {
       bumpedBox = dom.boxP1;
       sessionStats.currentStreak += 1;
       sessionStats.bestStreak = Math.max(sessionStats.bestStreak, sessionStats.currentStreak);
+      setMascotMood('win');
       setStatus('★ YOU DEFEATED 3310! ★', true);
       audio.playWin();
       spawnWinParticles();
@@ -518,6 +758,7 @@ function handleWin(winnerMark, winCombo) {
       bucket.p2 += 1;
       bumpedBox = dom.boxP2;
       sessionStats.currentStreak = 0;
+      setMascotMood('loss');
       setStatus(`CPU (${state.aiLevel.toUpperCase()}) WINS!`, true);
       audio.playLoss();
     }
@@ -530,6 +771,8 @@ function handleWin(winnerMark, winCombo) {
 function handleDraw() {
   state.gameOver = true;
   cancelPendingAi();
+  stopBlitzTimer();
+  renderBlitzPaused('DRAW');
 
   const bucket = getActiveBucket();
   bucket.draws += 1;
@@ -537,6 +780,7 @@ function handleDraw() {
   sessionStats.totalRounds += 1;
   sessionStats.currentStreak = 0;
 
+  setMascotMood('draw');
   dom.cells.forEach(c => c.classList.add('locked'));
   setStatus('STALEMATE // DRAW GAME!');
   audio.playDraw();
@@ -553,11 +797,11 @@ function handleHumanCellClick(index) {
     audio.playError();
     return;
   }
-  applyMove(index, state.currentPlayer);
+  applyMove(index, state.currentPlayer, false);
 }
 
 /* --------------------------------------------------------------------------
-   3-Tier AI Engine (Easy / Medium / Unbeatable Minimax Hard)
+   3-Tier AI Engine (Supports Both Classic & Infinite 3-Mark Rules)
    -------------------------------------------------------------------------- */
 function scheduleAiMove() {
   state.aiThinking = true;
@@ -571,7 +815,7 @@ function scheduleAiMove() {
 
     const move = chooseAiMove();
     if (move !== null) {
-      applyMove(move, getAiSide());
+      applyMove(move, getAiSide(), false);
     }
   }, 420);
 }
@@ -584,39 +828,61 @@ function getAvailableMoves(board) {
   return moves;
 }
 
-function findImmediateWinningMove(board, mark) {
+function cloneQueues(queues) {
+  return { X: [...queues.X], O: [...queues.O] };
+}
+
+function findImmediateWinningMove(board, queues, mark, rule) {
   for (const idx of getAvailableMoves(board)) {
-    board[idx] = mark;
-    const wins = Boolean(findWinCombo(board, mark));
-    board[idx] = '';
-    if (wins) return idx;
+    const nextBoard = [...board];
+    const nextQueues = cloneQueues(queues);
+    applyMoveOnData(nextBoard, nextQueues, idx, mark, rule);
+    if (findWinCombo(nextBoard, mark)) return idx;
   }
   return null;
 }
 
+function evaluateBoardHeuristic(board, aiMark, humanMark) {
+  let score = 0;
+  for (const combo of WINNING_COMBOS) {
+    let aiCount = 0;
+    let humanCount = 0;
+    for (const i of combo.cells) {
+      if (board[i] === aiMark) aiCount++;
+      else if (board[i] === humanMark) humanCount++;
+    }
+    if (aiCount === 2 && humanCount === 0) score += 12;
+    else if (humanCount === 2 && aiCount === 0) score -= 12;
+    else if (aiCount === 1 && humanCount === 0) score += 2;
+    else if (humanCount === 1 && aiCount === 0) score -= 2;
+  }
+  if (board[4] === aiMark) score += 3;
+  else if (board[4] === humanMark) score -= 3;
+  return score;
+}
+
 function chooseAiMove() {
   const board = [...state.board];
+  const queues = cloneQueues(state.moveQueues);
   const aiMark = getAiSide();
   const humanMark = state.humanSide;
   const available = getAvailableMoves(board);
   if (available.length === 0) return null;
 
   if (state.aiLevel === 'easy') {
-    // Mostly playful random moves; 25% chance to spot an instant win
     if (Math.random() < 0.25) {
-      const winMove = findImmediateWinningMove(board, aiMark);
+      const winMove = findImmediateWinningMove(board, queues, aiMark, state.rule);
       if (winMove !== null) return winMove;
     }
     return available[Math.floor(Math.random() * available.length)];
   }
 
   if (state.aiLevel === 'medium') {
-    // Always takes an immediate win; blocks threats 75% of the time; likes center
-    const winMove = findImmediateWinningMove(board, aiMark);
+    const winMove = findImmediateWinningMove(board, queues, aiMark, state.rule);
     if (winMove !== null) return winMove;
 
     if (Math.random() < 0.75) {
-      const blockMove = findImmediateWinningMove(board, humanMark);
+      const blockMove = findImmediateWinningMove(board, queues, humanMark, state.rule);
       if (blockMove !== null) return blockMove;
     }
 
@@ -624,14 +890,25 @@ function chooseAiMove() {
     return available[Math.floor(Math.random() * available.length)];
   }
 
-  // HARD: Unbeatable depth-weighted Minimax with randomized optimal tie-breaking
+  // HARD: Alpha-Beta Minimax (full depth in Classic, depth-limited heuristic in Infinite)
   let bestScore = -Infinity;
   let bestMoves = [];
 
   for (const idx of available) {
-    board[idx] = aiMark;
-    const score = minimax(board, 0, false, aiMark, humanMark, -Infinity, Infinity);
-    board[idx] = '';
+    const nextBoard = [...board];
+    const nextQueues = cloneQueues(queues);
+    applyMoveOnData(nextBoard, nextQueues, idx, aiMark, state.rule);
+    const score = minimax(
+      nextBoard,
+      nextQueues,
+      0,
+      false,
+      aiMark,
+      humanMark,
+      state.rule,
+      -Infinity,
+      Infinity
+    );
 
     if (score > bestScore) {
       bestScore = score;
@@ -644,19 +921,23 @@ function chooseAiMove() {
   return bestMoves[Math.floor(Math.random() * bestMoves.length)];
 }
 
-function minimax(board, depth, isMaximizing, aiMark, humanMark, alpha, beta) {
-  if (findWinCombo(board, aiMark)) return 10 - depth;
-  if (findWinCombo(board, humanMark)) return depth - 10;
+function minimax(board, queues, depth, isMaximizing, aiMark, humanMark, rule, alpha, beta) {
+  if (findWinCombo(board, aiMark)) return 100 - depth;
+  if (findWinCombo(board, humanMark)) return depth - 100;
 
   const available = getAvailableMoves(board);
-  if (available.length === 0) return 0;
+  if (rule === 'classic' && available.length === 0) return 0;
+  if (rule === 'infinite' && depth >= MAX_INFINITE_DEPTH) {
+    return evaluateBoardHeuristic(board, aiMark, humanMark);
+  }
 
   if (isMaximizing) {
     let maxEval = -Infinity;
     for (const idx of available) {
-      board[idx] = aiMark;
-      const evalScore = minimax(board, depth + 1, false, aiMark, humanMark, alpha, beta);
-      board[idx] = '';
+      const nextBoard = [...board];
+      const nextQueues = cloneQueues(queues);
+      applyMoveOnData(nextBoard, nextQueues, idx, aiMark, rule);
+      const evalScore = minimax(nextBoard, nextQueues, depth + 1, false, aiMark, humanMark, rule, alpha, beta);
       maxEval = Math.max(maxEval, evalScore);
       alpha = Math.max(alpha, evalScore);
       if (beta <= alpha) break;
@@ -665,9 +946,10 @@ function minimax(board, depth, isMaximizing, aiMark, humanMark, alpha, beta) {
   } else {
     let minEval = Infinity;
     for (const idx of available) {
-      board[idx] = humanMark;
-      const evalScore = minimax(board, depth + 1, true, aiMark, humanMark, alpha, beta);
-      board[idx] = '';
+      const nextBoard = [...board];
+      const nextQueues = cloneQueues(queues);
+      applyMoveOnData(nextBoard, nextQueues, idx, humanMark, rule);
+      const evalScore = minimax(nextBoard, nextQueues, depth + 1, true, aiMark, humanMark, rule, alpha, beta);
       minEval = Math.min(minEval, evalScore);
       beta = Math.min(beta, evalScore);
       if (beta <= alpha) break;
@@ -683,6 +965,7 @@ function resetAllSessionScores() {
   sessionStats = createInitialStats();
   audio.playReset();
   updateLandingSessionBar();
+  updateBatteryMeter();
   if (state.screen === 'game') {
     updateScoreboardUI();
     if (state.gameOver) {
@@ -722,14 +1005,28 @@ function bindEvents() {
   });
 
   dom.backlightToggle.addEventListener('click', () => {
-    const isNight = dom.body.classList.toggle('lcd-night');
-    dom.body.classList.toggle('lcd-day', !isNight);
-    dom.backlightState.textContent = isNight ? 'NIGHT' : 'DAY';
-    dom.backlightToggle.setAttribute('aria-pressed', String(isNight));
+    applyPalette(state.paletteIndex + 1);
     audio.playClick();
   });
 
-  // Landing Page Controls
+  // Landing Modifiers: Rule & Blitz
+  dom.ruleBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      audio.playClick();
+      state.rule = btn.dataset.rule;
+      dom.ruleBtns.forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  dom.blitzToggleBtn.addEventListener('click', () => {
+    audio.playClick();
+    state.blitzEnabled = !state.blitzEnabled;
+    dom.blitzToggleBtn.classList.toggle('active', state.blitzEnabled);
+    dom.blitzToggleBtn.textContent = state.blitzEnabled ? '5S ON' : 'OFF';
+    dom.blitzToggleBtn.setAttribute('aria-pressed', String(state.blitzEnabled));
+  });
+
+  // Landing Mode Cards
   dom.mode1v1Btn.addEventListener('click', () => {
     toggleAiConfigDrawer(false);
     startMatch('pvp');
@@ -806,5 +1103,8 @@ function bindEvents() {
    Boot
    -------------------------------------------------------------------------- */
 buildSkyline();
+applyPalette(0);
+setMascotMood('idle');
+updateBatteryMeter();
 bindEvents();
 updateLandingSessionBar();
