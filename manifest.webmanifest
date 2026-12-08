@@ -1,0 +1,16 @@
+{
+  "name": "TIC-TAC-3310 // Retro LCD Arena",
+  "short_name": "TIC-TAC-3310",
+  "description": "Retro Nokia 3310 LCD Tic-Tac-Toe with Online 1V1 Invite Links, Infinite 3-Mark Mode, 5s Blitz Timer, and 3-Tier AI.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#94c11f",
+  "theme_color": "#94c11f",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

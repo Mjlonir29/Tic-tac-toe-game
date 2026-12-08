@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mjlonir29.github.io/Tic-tac-toe-game/sitemap.xml

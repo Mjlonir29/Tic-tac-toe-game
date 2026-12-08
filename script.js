@@ -1,7 +1,7 @@
 'use strict';
 
 /* ==========================================================================
-   TIC-TAC-3310 // Retro LCD Engine: Classic & Infinite 3-Mark, Blitz, 3-Tier AI
+   TIC-TAC-3310 // Online P2P, 3-Mark Infinite, Blitz 5S, Share Card, AI
    ========================================================================== */
 
 const WINNING_COMBOS = [
@@ -16,17 +16,68 @@ const WINNING_COMBOS = [
 ];
 
 const PALETTES = [
-  { id: 'lime', label: 'LIME' },
-  { id: 'night', label: 'NIGHT' },
-  { id: 'amber', label: 'AMBER' },
-  { id: 'mono', label: 'MONO' }
+  { id: 'lime', label: 'LIME', bg: '#94c11f', bgDim: '#83ad19', ink: '#1b2408', red: '#c9342b' },
+  { id: 'night', label: 'NIGHT', bg: '#0f2417', bgDim: '#0a1910', ink: '#7cff6b', red: '#ff5449' },
+  { id: 'amber', label: 'AMBER', bg: '#241504', bgDim: '#190e02', ink: '#ffb32c', red: '#ff5733' },
+  { id: 'mono', label: 'MONO', bg: '#cfd6c4', bgDim: '#b9c2ae', ink: '#1e231a', red: '#c9342b' }
 ];
 
 const BLITZ_DURATION_MS = 5000;
 const MAX_INFINITE_DEPTH = 7;
+const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const AI_QUIPS = {
+  move: [
+    '► CPU: CALCULATING OPTIMAL GRID...',
+    '► CPU: 3310 NEVER BLINKS.',
+    '► CPU: WATCH THAT DIAGONAL.',
+    '► CPU: YOUR MOVE, HUMAN.'
+  ],
+  win: [
+    '► CPU: 3310 BATTERY STILL AT 100%.',
+    '► CPU: UNBREAKABLE HARDWARE!',
+    '► CPU: REMATCH WHEN READY.'
+  ],
+  loss: [
+    '► CPU: SYSTEM GLITCH?! WELL PLAYED!',
+    '► CPU: IMPRESSIVE TACTICS, HUMAN.',
+    '► CPU: YOU CRACKED THE 3310!'
+  ],
+  draw: [
+    '► CPU: EVENLY MATCHED. TRY ∞ 3-MARK!',
+    '► CPU: STALEMATE DETECTED.'
+  ]
+};
+
+const INFO_CONTENT = {
+  howto: `
+    <h3>MODES</h3>
+    <p>• <strong>1V1 LOCAL:</strong> Pass &amp; play on the same screen.</p>
+    <p>• <strong>VS AI CPU:</strong> Easy (Rookie), Medium (Tactical), or Hard (Minimax Engine).</p>
+    <p>• <strong>ONLINE 1V1:</strong> Create an invite link or enter a friend's 6-char room code to play live peer-to-peer.</p>
+    <h3>SPECIAL RULES</h3>
+    <p>• <strong>∞ 3-MARK MODE:</strong> Max 3 marks per player. Placing a 4th vanishes your oldest mark (marked NEXT OUT) — zero draws!</p>
+    <p>• <strong>BLITZ 5S:</strong> 5-second shot clock per turn. Timeouts trigger an automatic random move.</p>
+    <h3>SHORTCUTS</h3>
+    <p>• Keys <strong>1–9</strong> place marks; <strong>R</strong> starts a new round.</p>
+  `,
+  about: `
+    <h3>ABOUT TIC-TAC-3310</h3>
+    <p>TIC-TAC-3310 is a free retro browser tribute to classic monochrome dot-matrix Nokia 3310 screens.</p>
+    <p>Built with pure HTML, CSS, JavaScript, synthesized 8-bit Web Audio sound effects, and peer-to-peer WebRTC rooms so you can challenge friends anywhere with zero downloads.</p>
+    <p>Session scores stay loaded across rounds and menu switches until you refresh the page or press CLR.</p>
+  `,
+  privacy: `
+    <h3>PRIVACY POLICY</h3>
+    <p>• <strong>No Accounts or Tracking:</strong> This game requires no sign-up and stores no personal data on any server.</p>
+    <p>• <strong>Session Scoreboard:</strong> Scores live strictly in your browser tab's memory and reset on refresh.</p>
+    <p>• <strong>Online 1V1 Rooms:</strong> Uses PeerJS / WebRTC peer-to-peer data channels solely to relay board moves and quick reactions during your active match.</p>
+    <p>• <strong>Audio &amp; Share Cards:</strong> Sound effects and PNG result cards are generated 100% locally in your browser.</p>
+  `
+};
 
 /* --------------------------------------------------------------------------
-   Web Audio 8-Bit Chiptune Synthesizer (Zero external assets required)
+   Web Audio 8-Bit Chiptune Synthesizer
    -------------------------------------------------------------------------- */
 class RetroAudio {
   constructor() {
@@ -143,6 +194,7 @@ function createEmptyBucket() {
 function createInitialStats() {
   return {
     pvp: createEmptyBucket(),
+    online: createEmptyBucket(),
     ai: {
       easy: createEmptyBucket(),
       medium: createEmptyBucket(),
@@ -157,11 +209,11 @@ function createInitialStats() {
 let sessionStats = createInitialStats();
 
 /* --------------------------------------------------------------------------
-   Active Game State
+   Active Game & Online P2P State
    -------------------------------------------------------------------------- */
 const state = {
   screen: 'landing',     // 'landing' | 'game'
-  mode: 'pvp',           // 'pvp' | 'ai'
+  mode: 'pvp',           // 'pvp' | 'ai' | 'online'
   rule: 'classic',       // 'classic' | 'infinite'
   blitzEnabled: false,
   paletteIndex: 0,
@@ -171,6 +223,8 @@ const state = {
   moveQueues: { X: [], O: [] },
   currentPlayer: 'X',
   gameOver: false,
+  lastWinCombo: null,
+  lastResultHeadline: '',
   aiThinking: false,
   roundToken: 0,
   aiTimerId: null,
@@ -178,11 +232,25 @@ const state = {
   blitzLastTickBucket: null
 };
 
+const online = {
+  role: null,            // 'host' | 'guest'
+  mySide: 'X',
+  roomCode: '',
+  connected: false,
+  peer: null,
+  conn: null,
+  bc: null,
+  clientId: Math.random().toString(36).slice(2, 10),
+  msgSeq: 0,
+  seenMsgIds: new Set()
+};
+
 /* --------------------------------------------------------------------------
    DOM References
    -------------------------------------------------------------------------- */
 const dom = {
   body: document.body,
+  bootSplash: document.getElementById('boot-splash'),
   landingScreen: document.getElementById('landing-screen'),
   gameScreen: document.getElementById('game-screen'),
   menuBtn: document.getElementById('menu-btn'),
@@ -198,10 +266,25 @@ const dom = {
   blitzToggleBtn: document.getElementById('blitz-toggle-btn'),
   mode1v1Btn: document.getElementById('mode-1v1-btn'),
   modeAiBtn: document.getElementById('mode-ai-btn'),
+  modeOnlineBtn: document.getElementById('mode-online-btn'),
   aiConfigPanel: document.getElementById('ai-config-panel'),
+  onlineConfigPanel: document.getElementById('online-config-panel'),
   levelBtns: document.querySelectorAll('.level-btn'),
   sideBtns: document.querySelectorAll('.side-btn'),
   launchAiBtn: document.getElementById('launch-ai-btn'),
+
+  onlineStatusBadge: document.getElementById('online-status-badge'),
+  createRoomBtn: document.getElementById('create-room-btn'),
+  roomShareBox: document.getElementById('room-share-box'),
+  roomCodeDisplay: document.getElementById('room-code-display'),
+  inviteLinkInput: document.getElementById('invite-link-input'),
+  copyInviteBtn: document.getElementById('copy-invite-btn'),
+  nativeShareInviteBtn: document.getElementById('native-share-invite-btn'),
+  hostWaitMsg: document.getElementById('host-wait-msg'),
+  joinCodeInput: document.getElementById('join-code-input'),
+  joinRoomBtn: document.getElementById('join-room-btn'),
+  joinStatusMsg: document.getElementById('join-status-msg'),
+
   landingSessionBar: document.getElementById('landing-session-bar'),
   landingSessionSummary: document.getElementById('landing-session-summary'),
   landingResetScores: document.getElementById('landing-reset-scores'),
@@ -222,6 +305,7 @@ const dom = {
   bestStreakLabel: document.getElementById('best-streak-label'),
   statusBanner: document.getElementById('status-banner'),
   statusText: document.getElementById('status-text'),
+  arenaQuip: document.getElementById('arena-quip'),
 
   blitzBarWrap: document.getElementById('blitz-bar-wrap'),
   blitzSeconds: document.getElementById('blitz-seconds'),
@@ -231,12 +315,52 @@ const dom = {
   cells: Array.from(document.querySelectorAll('.cell')),
   winLine: document.getElementById('win-line'),
   nextRoundBtn: document.getElementById('next-round-btn'),
+  shareCardBtn: document.getElementById('share-card-btn'),
   switchModeBtn: document.getElementById('switch-mode-btn'),
   resetScoresBtn: document.getElementById('reset-scores-btn'),
   arenaAiBar: document.getElementById('arena-ai-bar'),
+  onlineReactBar: document.getElementById('online-react-bar'),
+  reactBtns: document.querySelectorAll('.react-btn'),
   miniLvlBtns: document.querySelectorAll('.mini-lvl-btn'),
-  fxLayer: document.getElementById('pixel-fx-layer')
+  fxLayer: document.getElementById('pixel-fx-layer'),
+
+  shareModal: document.getElementById('share-modal'),
+  closeShareModal: document.getElementById('close-share-modal'),
+  shareCanvas: document.getElementById('share-canvas'),
+  shareCaptionPreview: document.getElementById('share-caption-preview'),
+  downloadCardBtn: document.getElementById('download-card-btn'),
+  copyCardTextBtn: document.getElementById('copy-card-text-btn'),
+
+  infoModal: document.getElementById('info-modal'),
+  closeInfoModal: document.getElementById('close-info-modal'),
+  okInfoModal: document.getElementById('ok-info-modal'),
+  infoModalTitle: document.getElementById('info-modal-title'),
+  infoModalBody: document.getElementById('info-modal-body'),
+  footerLinkBtns: document.querySelectorAll('.footer-link-btn')
 };
+
+/* --------------------------------------------------------------------------
+   Boot Splash
+   -------------------------------------------------------------------------- */
+function dismissBootSplash() {
+  if (!dom.bootSplash || dom.bootSplash.classList.contains('hidden')) return;
+  dom.bootSplash.classList.add('fade-out');
+  setTimeout(() => dom.bootSplash.classList.add('hidden'), 210);
+}
+
+function initBootSplash(skipImmediate) {
+  if (skipImmediate) {
+    dom.bootSplash.classList.add('hidden');
+    return;
+  }
+  const timer = setTimeout(dismissBootSplash, 1050);
+  const skipNow = () => {
+    clearTimeout(timer);
+    dismissBootSplash();
+  };
+  dom.bootSplash.addEventListener('click', skipNow, { once: true });
+  window.addEventListener('keydown', skipNow, { once: true });
+}
 
 /* --------------------------------------------------------------------------
    Reactive Pixel Mascot, Dynamic Battery & Palettes
@@ -304,6 +428,14 @@ function applyPalette(index) {
   dom.backlightState.textContent = pal.label;
 }
 
+function setQuip(text) {
+  dom.arenaQuip.textContent = text;
+}
+
+function pickQuip(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
 /* --------------------------------------------------------------------------
    Pixel Art Glyphs & Landing Skyline
    -------------------------------------------------------------------------- */
@@ -362,6 +494,239 @@ function spawnWinParticles() {
 }
 
 /* --------------------------------------------------------------------------
+   Online 1V1 P2P Room Engine (PeerJS + Same-Browser BroadcastChannel Fallback)
+   -------------------------------------------------------------------------- */
+function generateRoomCode() {
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)];
+  }
+  return code;
+}
+
+function buildInviteUrl(code) {
+  const url = new URL(window.location.href);
+  url.search = `?room=${code}`;
+  url.hash = '';
+  return url.toString();
+}
+
+function teardownOnline(notifyPeer = false) {
+  if (notifyPeer && online.connected) {
+    sendOnlinePayload({ type: 'bye' });
+  }
+  online.connected = false;
+  online.role = null;
+  online.roomCode = '';
+  online.seenMsgIds.clear();
+
+  if (online.conn) {
+    try { online.conn.close(); } catch (_) {}
+    online.conn = null;
+  }
+  if (online.peer) {
+    try { online.peer.destroy(); } catch (_) {}
+    online.peer = null;
+  }
+  if (online.bc) {
+    try { online.bc.close(); } catch (_) {}
+    online.bc = null;
+  }
+
+  dom.onlineStatusBadge.textContent = 'READY TO LINK';
+  dom.roomShareBox.classList.add('hidden');
+  dom.hostWaitMsg.textContent = 'WAITING FOR FRIEND TO JOIN...';
+  dom.joinStatusMsg.textContent = 'ENTER 6-CHAR CODE OR OPEN INVITE URL';
+}
+
+function sendOnlinePayload(payload) {
+  const envelope = {
+    ...payload,
+    sender: online.clientId,
+    id: `${online.clientId}-${++online.msgSeq}`
+  };
+  if (online.conn && online.conn.open) {
+    online.conn.send(envelope);
+  }
+  if (online.bc) {
+    try { online.bc.postMessage(envelope); } catch (_) {}
+  }
+}
+
+function handleOnlineData(msg) {
+  if (!msg || msg.sender === online.clientId) return;
+  if (msg.id) {
+    if (online.seenMsgIds.has(msg.id)) return;
+    online.seenMsgIds.add(msg.id);
+    if (online.seenMsgIds.size > 200) {
+      const oldest = online.seenMsgIds.values().next().value;
+      online.seenMsgIds.delete(oldest);
+    }
+  }
+
+  if (msg.type === 'hello' && online.role === 'host') {
+    if (online.connected) return;
+    online.connected = true;
+    dom.onlineStatusBadge.textContent = 'FRIEND LINKED!';
+    dom.hostWaitMsg.textContent = 'CONNECTED! LAUNCHING ARENA...';
+    sendOnlinePayload({
+      type: 'welcome',
+      rule: state.rule,
+      blitzEnabled: state.blitzEnabled
+    });
+    launchOnlineArena();
+    return;
+  }
+
+  if (msg.type === 'welcome' && online.role === 'guest') {
+    if (online.connected) return;
+    online.connected = true;
+    state.rule = msg.rule || 'classic';
+    state.blitzEnabled = Boolean(msg.blitzEnabled);
+    syncModifierButtons();
+    dom.onlineStatusBadge.textContent = 'CONNECTED!';
+    dom.joinStatusMsg.textContent = 'JOINED ROOM! LAUNCHING...';
+    launchOnlineArena();
+    return;
+  }
+
+  if (state.mode !== 'online' || state.screen !== 'game') return;
+
+  if (msg.type === 'move') {
+    if (!state.gameOver && state.board[msg.index] === '' && state.currentPlayer === msg.mark) {
+      applyMove(msg.index, msg.mark, Boolean(msg.wasTimeout), true);
+    }
+  } else if (msg.type === 'new_round') {
+    startNewRound(true, true);
+  } else if (msg.type === 'react') {
+    audio.playClick();
+    setQuip(`► FRIEND SAYS: "${msg.text}"`);
+  } else if (msg.type === 'bye') {
+    online.connected = false;
+    stopBlitzTimer();
+    setStatus('OPPONENT DISCONNECTED!');
+    setQuip('► FRIEND LEFT THE ROOM. RETURN TO MENU TO RE-HOST.');
+    dom.cells.forEach(c => c.classList.add('locked'));
+    audio.playError();
+  }
+}
+
+function launchOnlineArena() {
+  toggleDrawers(null);
+  state.mode = 'online';
+  showScreen('game');
+  startNewRound(false, true);
+  audio.playBoot();
+  setQuip(`► ROOM ${online.roomCode} CONNECTED! YOU ARE ${online.mySide}.`);
+}
+
+function setupBroadcastBridge(code) {
+  if (typeof BroadcastChannel === 'undefined') return;
+  online.bc = new BroadcastChannel(`tt3310-room-${code}`);
+  online.bc.onmessage = evt => handleOnlineData(evt.data);
+}
+
+function hostOnlineRoom() {
+  teardownOnline(false);
+  const code = generateRoomCode();
+  online.role = 'host';
+  online.mySide = 'X';
+  online.roomCode = code;
+
+  dom.roomCodeDisplay.textContent = code;
+  dom.inviteLinkInput.value = buildInviteUrl(code);
+  dom.roomShareBox.classList.remove('hidden');
+  dom.onlineStatusBadge.textContent = `ROOM ${code} LIVE`;
+  dom.hostWaitMsg.textContent = 'WAITING FOR FRIEND TO JOIN...';
+
+  setupBroadcastBridge(code);
+
+  if (typeof window.Peer !== 'undefined') {
+    try {
+      const peer = new window.Peer(`tt3310-${code}`);
+      online.peer = peer;
+
+      peer.on('open', () => {
+        dom.hostWaitMsg.textContent = 'SHARE LINK ABOVE — WAITING FOR FRIEND...';
+      });
+
+      peer.on('connection', conn => {
+        online.conn = conn;
+        conn.on('data', handleOnlineData);
+        conn.on('open', () => {
+          if (!online.connected) {
+            online.connected = true;
+            sendOnlinePayload({
+              type: 'welcome',
+              rule: state.rule,
+              blitzEnabled: state.blitzEnabled
+            });
+            launchOnlineArena();
+          }
+        });
+        conn.on('close', () => handleOnlineData({ type: 'bye', sender: 'peer' }));
+      });
+
+      peer.on('error', () => {
+        dom.hostWaitMsg.textContent = 'LOCAL TAB SYNC READY (CLOUD P2P UNAVAILABLE)';
+      });
+    } catch (_) {
+      dom.hostWaitMsg.textContent = 'LOCAL TAB SYNC READY';
+    }
+  }
+}
+
+function joinOnlineRoom(rawCode) {
+  const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 4) {
+    audio.playError();
+    dom.joinStatusMsg.textContent = 'INVALID CODE — CHECK INVITE LINK';
+    return;
+  }
+
+  teardownOnline(false);
+  online.role = 'guest';
+  online.mySide = 'O';
+  online.roomCode = code;
+  dom.joinCodeInput.value = code;
+  dom.onlineStatusBadge.textContent = `JOINING ${code}...`;
+  dom.joinStatusMsg.textContent = `CONNECTING TO ROOM ${code}...`;
+
+  setupBroadcastBridge(code);
+  sendOnlinePayload({ type: 'hello' });
+
+  if (typeof window.Peer !== 'undefined') {
+    try {
+      const peer = new window.Peer();
+      online.peer = peer;
+
+      peer.on('open', () => {
+        const conn = peer.connect(`tt3310-${code}`, { reliable: true });
+        online.conn = conn;
+        conn.on('open', () => {
+          sendOnlinePayload({ type: 'hello' });
+        });
+        conn.on('data', handleOnlineData);
+        conn.on('close', () => handleOnlineData({ type: 'bye', sender: 'peer' }));
+        conn.on('error', () => {
+          if (!online.connected) {
+            dom.joinStatusMsg.textContent = 'COULD NOT REACH HOST — CHECK CODE';
+          }
+        });
+      });
+
+      peer.on('error', () => {
+        if (!online.connected) {
+          dom.joinStatusMsg.textContent = 'CLOUD P2P ERROR — TRYING LOCAL SYNC';
+        }
+      });
+    } catch (_) {
+      dom.joinStatusMsg.textContent = 'TRYING LOCAL TAB SYNC...';
+    }
+  }
+}
+
+/* --------------------------------------------------------------------------
    Timers (AI Think & Blitz Turn Countdown)
    -------------------------------------------------------------------------- */
 function cancelPendingAi() {
@@ -381,7 +746,7 @@ function stopBlitzTimer() {
   dom.blitzFill.classList.remove('critical');
 }
 
-function renderBlitzPaused(label = 'CPU') {
+function renderBlitzPaused(label = 'WAIT') {
   if (!state.blitzEnabled) {
     dom.blitzBarWrap.classList.add('hidden');
     return;
@@ -392,10 +757,22 @@ function renderBlitzPaused(label = 'CPU') {
   dom.blitzSeconds.textContent = label;
 }
 
+function isLocalHumanTurn() {
+  if (state.gameOver || state.aiThinking) return false;
+  if (state.mode === 'pvp') return true;
+  if (state.mode === 'ai') return state.currentPlayer === state.humanSide;
+  if (state.mode === 'online') return online.connected && state.currentPlayer === online.mySide;
+  return false;
+}
+
 function startBlitzTimer() {
   stopBlitzTimer();
   if (!state.blitzEnabled || state.gameOver || state.screen !== 'game') {
     dom.blitzBarWrap.classList.toggle('hidden', !state.blitzEnabled);
+    return;
+  }
+  if (!isLocalHumanTurn()) {
+    renderBlitzPaused(state.mode === 'online' ? 'FRIEND' : 'CPU');
     return;
   }
 
@@ -435,13 +812,13 @@ function startBlitzTimer() {
 }
 
 function handleBlitzTimeout() {
-  if (state.gameOver || state.screen !== 'game') return;
+  if (state.gameOver || state.screen !== 'game' || !isLocalHumanTurn()) return;
   const available = getAvailableMoves(state.board);
   if (available.length === 0) return;
 
   audio.playTimeout();
   const autoIdx = available[Math.floor(Math.random() * available.length)];
-  applyMove(autoIdx, state.currentPlayer, true);
+  applyMove(autoIdx, state.currentPlayer, true, false);
 }
 
 /* --------------------------------------------------------------------------
@@ -454,6 +831,9 @@ function showScreen(target) {
   state.screen = target;
 
   if (target === 'landing') {
+    if (state.mode === 'online') {
+      teardownOnline(true);
+    }
     setMascotMood('idle');
     dom.gameScreen.classList.remove('active-screen');
     dom.landingScreen.classList.add('active-screen');
@@ -465,11 +845,20 @@ function showScreen(target) {
 }
 
 function getActiveBucket() {
-  return state.mode === 'pvp' ? sessionStats.pvp : sessionStats.ai[state.aiLevel];
+  if (state.mode === 'pvp') return sessionStats.pvp;
+  if (state.mode === 'online') return sessionStats.online;
+  return sessionStats.ai[state.aiLevel];
 }
 
 function getAiSide() {
   return state.humanSide === 'X' ? 'O' : 'X';
+}
+
+function syncModifierButtons() {
+  dom.ruleBtns.forEach(b => b.classList.toggle('active', b.dataset.rule === state.rule));
+  dom.blitzToggleBtn.classList.toggle('active', state.blitzEnabled);
+  dom.blitzToggleBtn.textContent = state.blitzEnabled ? '5S ON' : 'OFF';
+  dom.blitzToggleBtn.setAttribute('aria-pressed', String(state.blitzEnabled));
 }
 
 function updateLandingSessionBar() {
@@ -478,6 +867,7 @@ function updateLandingSessionBar() {
     return;
   }
   const pvp = sessionStats.pvp;
+  const onl = sessionStats.online;
   const aiTotal = ['easy', 'medium', 'hard'].reduce(
     (acc, lvl) => {
       const b = sessionStats.ai[lvl];
@@ -492,17 +882,24 @@ function updateLandingSessionBar() {
   const roundLabel = sessionStats.totalRounds === 1 ? 'ROUND' : 'ROUNDS';
   dom.landingSessionBar.classList.remove('hidden');
   dom.landingSessionSummary.textContent =
-    `${sessionStats.totalRounds} ${roundLabel} | 1V1 (${pvp.p1}-${pvp.p2}-${pvp.draws}) | AI (${aiTotal.w}-${aiTotal.l}-${aiTotal.d})`;
+    `${sessionStats.totalRounds} ${roundLabel} | 1V1 (${pvp.p1}-${pvp.p2}-${pvp.draws}) | AI (${aiTotal.w}-${aiTotal.l}-${aiTotal.d}) | ONL (${onl.p1}-${onl.p2}-${onl.draws})`;
 }
 
 function updateScoreboardUI(bumpedBox = null) {
   const bucket = getActiveBucket();
 
+  dom.arenaAiBar.classList.add('hidden');
+  dom.onlineReactBar.classList.add('hidden');
+
   if (state.mode === 'pvp') {
     dom.activeModeBadge.textContent = '1V1 LOCAL DUEL';
     dom.labelP1.textContent = 'PLAYER X';
     dom.labelP2.textContent = 'PLAYER O';
-    dom.arenaAiBar.classList.add('hidden');
+  } else if (state.mode === 'online') {
+    dom.activeModeBadge.textContent = `ONLINE • ${online.roomCode}`;
+    dom.labelP1.textContent = `YOU (${online.mySide})`;
+    dom.labelP2.textContent = `FRIEND (${online.mySide === 'X' ? 'O' : 'X'})`;
+    dom.onlineReactBar.classList.remove('hidden');
   } else {
     dom.activeModeBadge.textContent = `VS AI • ${state.aiLevel.toUpperCase()}`;
     dom.labelP1.textContent = `YOU (${state.humanSide})`;
@@ -516,8 +913,13 @@ function updateScoreboardUI(bumpedBox = null) {
   const ruleText = state.rule === 'infinite' ? '∞ 3-MARK' : 'CLASSIC';
   dom.activeRuleBadge.textContent = state.blitzEnabled ? `${ruleText} • 5S` : ruleText;
 
-  dom.scoreX.textContent = bucket.p1;
-  dom.scoreO.textContent = bucket.p2;
+  if (state.mode === 'online' && online.mySide === 'O') {
+    dom.scoreX.textContent = bucket.p2;
+    dom.scoreO.textContent = bucket.p1;
+  } else {
+    dom.scoreX.textContent = bucket.p1;
+    dom.scoreO.textContent = bucket.p2;
+  }
   dom.scoreDraw.textContent = bucket.draws;
   dom.roundCounter.textContent = bucket.rounds + (state.gameOver ? 0 : 1);
 
@@ -547,6 +949,10 @@ function updateTurnHighlight() {
   if (state.mode === 'pvp') {
     dom.boxP1.classList.toggle('active-turn', state.currentPlayer === 'X');
     dom.boxP2.classList.toggle('active-turn', state.currentPlayer === 'O');
+  } else if (state.mode === 'online') {
+    const isMyTurn = state.currentPlayer === online.mySide;
+    dom.boxP1.classList.toggle('active-turn', isMyTurn);
+    dom.boxP2.classList.toggle('active-turn', !isMyTurn);
   } else {
     const isHumanTurn = state.currentPlayer === state.humanSide;
     dom.boxP1.classList.toggle('active-turn', isHumanTurn);
@@ -579,18 +985,27 @@ function updateTurnStatus(wasTimeout = false) {
   if (state.mode === 'pvp') {
     setStatus(`${timeoutPrefix}PLAYER ${state.currentPlayer} TURN`);
     setMascotMood('idle');
+  } else if (state.mode === 'online') {
+    if (state.currentPlayer === online.mySide) {
+      setStatus(`${timeoutPrefix}YOUR TURN (${online.mySide})`);
+      setMascotMood('idle');
+    } else {
+      setStatus(`${timeoutPrefix}WAITING FOR FRIEND...`);
+      setMascotMood('thinking');
+    }
   } else if (state.currentPlayer === state.humanSide) {
     setStatus(`${timeoutPrefix}YOUR TURN (${state.humanSide})`);
     setMascotMood('idle');
   } else {
     setStatus(`${timeoutPrefix}CPU ${state.aiLevel.toUpperCase()} THINKING...`);
     setMascotMood('thinking');
+    setQuip(pickQuip(AI_QUIPS.move));
   }
 
   dom.cells.forEach(cell => {
     const idx = Number(cell.dataset.index);
     const empty = state.board[idx] === '';
-    const canInteract = empty && !state.gameOver && !state.aiThinking;
+    const canInteract = empty && isLocalHumanTurn();
     cell.dataset.preview = canInteract ? state.currentPlayer : '';
     cell.classList.toggle('locked', !canInteract);
   });
@@ -607,9 +1022,18 @@ function startMatch(mode) {
   showScreen('game');
   startNewRound(false);
   audio.playBoot();
+  setQuip(
+    mode === 'ai'
+      ? `► BATTLE START: ${state.aiLevel.toUpperCase()} CPU`
+      : '► KEYS 1-9 PLACE MARKS • R = NEW ROUND'
+  );
 }
 
-function startNewRound(playSound = true) {
+function startNewRound(playSound = true, fromNetwork = false) {
+  if (state.mode === 'online' && !fromNetwork) {
+    sendOnlinePayload({ type: 'new_round' });
+  }
+
   cancelPendingAi();
   stopBlitzTimer();
   state.roundToken += 1;
@@ -617,6 +1041,8 @@ function startNewRound(playSound = true) {
   state.moveQueues = { X: [], O: [] };
   state.currentPlayer = 'X';
   state.gameOver = false;
+  state.lastWinCombo = null;
+  state.lastResultHeadline = '';
 
   dom.boardFrame.classList.remove('shake');
   dom.winLine.classList.remove('draw-win');
@@ -663,8 +1089,12 @@ function applyMoveOnData(board, queues, index, mark, rule) {
   return removedIdx;
 }
 
-function applyMove(index, mark, wasTimeout = false) {
+function applyMove(index, mark, wasTimeout = false, fromNetwork = false) {
   stopBlitzTimer();
+
+  if (state.mode === 'online' && !fromNetwork) {
+    sendOnlinePayload({ type: 'move', index, mark, wasTimeout });
+  }
 
   const removedIdx = applyMoveOnData(state.board, state.moveQueues, index, mark, state.rule);
   if (removedIdx !== null) {
@@ -704,6 +1134,7 @@ function applyMove(index, mark, wasTimeout = false) {
 
 function handleWin(winnerMark, winCombo) {
   state.gameOver = true;
+  state.lastWinCombo = winCombo;
   cancelPendingAi();
   stopBlitzTimer();
   renderBlitzPaused('DONE');
@@ -740,9 +1171,32 @@ function handleWin(winnerMark, winCombo) {
     sessionStats.currentStreak += 1;
     sessionStats.bestStreak = Math.max(sessionStats.bestStreak, sessionStats.currentStreak);
     setMascotMood('win');
-    setStatus(`★ PLAYER ${winnerMark} WINS! ★`, true);
+    state.lastResultHeadline = `PLAYER ${winnerMark} WINS!`;
+    setStatus(`★ ${state.lastResultHeadline} ★`, true);
+    setQuip('► HIT "★ SHARE CARD" TO FLEX THIS WIN!');
     audio.playWin();
     spawnWinParticles();
+  } else if (state.mode === 'online') {
+    const iWon = winnerMark === online.mySide;
+    if (winnerMark === 'X') bucket.p1 += 1;
+    else bucket.p2 += 1;
+    bumpedBox = iWon ? dom.boxP1 : dom.boxP2;
+
+    if (iWon) {
+      sessionStats.currentStreak += 1;
+      sessionStats.bestStreak = Math.max(sessionStats.bestStreak, sessionStats.currentStreak);
+      setMascotMood('win');
+      state.lastResultHeadline = 'YOU WON ONLINE 1V1!';
+      setStatus(`★ ${state.lastResultHeadline} ★`, true);
+      audio.playWin();
+      spawnWinParticles();
+    } else {
+      sessionStats.currentStreak = 0;
+      setMascotMood('loss');
+      state.lastResultHeadline = 'FRIEND WON THIS ROUND!';
+      setStatus(state.lastResultHeadline, true);
+      audio.playLoss();
+    }
   } else {
     const humanWon = winnerMark === state.humanSide;
     if (humanWon) {
@@ -751,7 +1205,9 @@ function handleWin(winnerMark, winCombo) {
       sessionStats.currentStreak += 1;
       sessionStats.bestStreak = Math.max(sessionStats.bestStreak, sessionStats.currentStreak);
       setMascotMood('win');
-      setStatus('★ YOU DEFEATED 3310! ★', true);
+      state.lastResultHeadline = `YOU BEAT ${state.aiLevel.toUpperCase()} CPU!`;
+      setStatus(`★ ${state.lastResultHeadline} ★`, true);
+      setQuip(pickQuip(AI_QUIPS.loss));
       audio.playWin();
       spawnWinParticles();
     } else {
@@ -759,7 +1215,9 @@ function handleWin(winnerMark, winCombo) {
       bumpedBox = dom.boxP2;
       sessionStats.currentStreak = 0;
       setMascotMood('loss');
-      setStatus(`CPU (${state.aiLevel.toUpperCase()}) WINS!`, true);
+      state.lastResultHeadline = `CPU (${state.aiLevel.toUpperCase()}) WINS!`;
+      setStatus(state.lastResultHeadline, true);
+      setQuip(pickQuip(AI_QUIPS.win));
       audio.playLoss();
     }
   }
@@ -770,6 +1228,7 @@ function handleWin(winnerMark, winCombo) {
 
 function handleDraw() {
   state.gameOver = true;
+  state.lastWinCombo = null;
   cancelPendingAi();
   stopBlitzTimer();
   renderBlitzPaused('DRAW');
@@ -782,22 +1241,20 @@ function handleDraw() {
 
   setMascotMood('draw');
   dom.cells.forEach(c => c.classList.add('locked'));
-  setStatus('STALEMATE // DRAW GAME!');
+  state.lastResultHeadline = 'STALEMATE // DRAW GAME!';
+  setStatus(state.lastResultHeadline);
+  if (state.mode === 'ai') setQuip(pickQuip(AI_QUIPS.draw));
   audio.playDraw();
   updateScoreboardUI(document.querySelector('.score-draw'));
 }
 
 function handleHumanCellClick(index) {
   if (state.screen !== 'game') return;
-  if (state.gameOver || state.aiThinking || state.board[index] !== '') {
+  if (!isLocalHumanTurn() || state.board[index] !== '') {
     audio.playError();
     return;
   }
-  if (state.mode === 'ai' && state.currentPlayer !== state.humanSide) {
-    audio.playError();
-    return;
-  }
-  applyMove(index, state.currentPlayer, false);
+  applyMove(index, state.currentPlayer, false, false);
 }
 
 /* --------------------------------------------------------------------------
@@ -815,7 +1272,7 @@ function scheduleAiMove() {
 
     const move = chooseAiMove();
     if (move !== null) {
-      applyMove(move, getAiSide(), false);
+      applyMove(move, getAiSide(), false, false);
     }
   }, 420);
 }
@@ -890,7 +1347,6 @@ function chooseAiMove() {
     return available[Math.floor(Math.random() * available.length)];
   }
 
-  // HARD: Alpha-Beta Minimax (full depth in Classic, depth-limited heuristic in Infinite)
   let bestScore = -Infinity;
   let bestMoves = [];
 
@@ -959,7 +1415,169 @@ function minimax(board, queues, depth, isMaximizing, aiMark, humanMark, rule, al
 }
 
 /* --------------------------------------------------------------------------
-   Score Reset & Controls Wiring
+   Shareable Result / Streak Card Generator (PNG + Copyable Caption)
+   -------------------------------------------------------------------------- */
+function buildShareCaption() {
+  const bucket = getActiveBucket();
+  const modeLabel =
+    state.mode === 'ai'
+      ? `VS AI ${state.aiLevel.toUpperCase()}`
+      : state.mode === 'online'
+        ? 'ONLINE 1V1'
+        : '1V1 DUEL';
+  const ruleLabel = state.rule === 'infinite' ? '∞ 3-Mark' : 'Classic';
+  const blitzLabel = state.blitzEnabled ? ' + 5s Blitz' : '';
+  const headline = state.lastResultHeadline || 'Playing TIC-TAC-3310!';
+  const cleanUrl = window.location.origin + window.location.pathname;
+  return `${headline} [${modeLabel} | ${ruleLabel}${blitzLabel}] Score ${bucket.p1}-${bucket.draws}-${bucket.p2} | Streak: ${sessionStats.currentStreak} (Best: ${sessionStats.bestStreak}) — Play free: ${cleanUrl}`;
+}
+
+function renderShareCard() {
+  const canvas = dom.shareCanvas;
+  const ctx = canvas.getContext('2d');
+  const pal = PALETTES[state.paletteIndex];
+  const W = canvas.width;
+  const H = canvas.height;
+
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle LCD grid lines
+  ctx.strokeStyle = pal.bgDim;
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 8) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = 0; y < H; y += 8) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  // Outer frame
+  ctx.strokeStyle = pal.ink;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, W - 20, H - 20);
+
+  // Top banner
+  ctx.fillStyle = pal.ink;
+  ctx.fillRect(10, 10, W - 20, 44);
+  ctx.fillStyle = pal.bg;
+  ctx.font = 'bold 16px "Press Start 2P", monospace';
+  ctx.fillText('TIC-TAC-3310 // RESULT CARD', 26, 39);
+
+  // Left mini board (220x220)
+  const bx = 30;
+  const by = 78;
+  const bs = 228;
+  ctx.fillStyle = pal.ink;
+  ctx.fillRect(bx, by, bs, bs);
+  const cell = (bs - 24) / 3;
+
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      const idx = r * 3 + c;
+      const cx = bx + 6 + c * (cell + 6);
+      const cy = by + 6 + r * (cell + 6);
+      const isWinCell = state.lastWinCombo && state.lastWinCombo.cells.includes(idx);
+
+      ctx.fillStyle = isWinCell ? pal.ink : pal.bg;
+      ctx.fillRect(cx, cy, cell, cell);
+
+      const mark = state.board[idx];
+      if (mark === 'X') {
+        ctx.strokeStyle = isWinCell ? pal.bg : pal.ink;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(cx + 14, cy + 14);
+        ctx.lineTo(cx + cell - 14, cy + cell - 14);
+        ctx.moveTo(cx + cell - 14, cy + 14);
+        ctx.lineTo(cx + 14, cy + cell - 14);
+        ctx.stroke();
+      } else if (mark === 'O') {
+        ctx.strokeStyle = isWinCell ? pal.bg : pal.ink;
+        ctx.lineWidth = 7;
+        ctx.strokeRect(cx + 15, cy + 15, cell - 30, cell - 30);
+      }
+    }
+  }
+
+  // Winning strike line
+  if (state.lastWinCombo) {
+    const [x1, y1, x2, y2] = state.lastWinCombo.line;
+    const scale = bs / 300;
+    ctx.strokeStyle = pal.red;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(bx + x1 * scale, by + y1 * scale);
+    ctx.lineTo(bx + x2 * scale, by + y2 * scale);
+    ctx.stroke();
+  }
+
+  // Right stats column
+  const rx = 284;
+  ctx.fillStyle = pal.ink;
+  ctx.font = 'bold 15px "Press Start 2P", monospace';
+  const headline = (state.lastResultHeadline || 'LIVE MATCH SNAPSHOT').slice(0, 22);
+  ctx.fillText(headline, rx, 102);
+
+  ctx.fillRect(rx, 118, 326, 4);
+
+  const bucket = getActiveBucket();
+  const modeStr =
+    state.mode === 'ai'
+      ? `MODE: VS AI (${state.aiLevel.toUpperCase()})`
+      : state.mode === 'online'
+        ? `MODE: ONLINE 1V1 (${online.roomCode})`
+        : 'MODE: 1V1 LOCAL';
+  const ruleStr = `RULE: ${state.rule === 'infinite' ? 'INFINITE 3-MARK' : 'CLASSIC'}${state.blitzEnabled ? ' + 5S' : ''}`;
+
+  ctx.font = '12px "Press Start 2P", monospace';
+  ctx.fillText(modeStr, rx, 148);
+  ctx.fillText(ruleStr, rx, 174);
+
+  const isOnlineGuest = state.mode === 'online' && online.mySide === 'O';
+  const myScore = isOnlineGuest ? bucket.p2 : bucket.p1;
+  const oppScore = isOnlineGuest ? bucket.p1 : bucket.p2;
+
+  ctx.fillRect(rx, 192, 326, 38);
+  ctx.fillStyle = pal.bg;
+  ctx.fillText(`SCORE ${myScore}W - ${bucket.draws}D - ${oppScore}L`, rx + 12, 217);
+
+  ctx.fillStyle = pal.ink;
+  ctx.fillText(`STREAK: ${sessionStats.currentStreak}   BEST: ${sessionStats.bestStreak}`, rx, 260);
+  ctx.fillText(`SESSION ROUNDS: ${sessionStats.totalRounds}`, rx, 286);
+
+  // Footer strip
+  ctx.fillStyle = pal.ink;
+  ctx.fillRect(10, H - 46, W - 20, 36);
+  ctx.fillStyle = pal.bg;
+  ctx.font = '10px "Press Start 2P", monospace';
+  ctx.fillText('PLAY FREE: MJLONIR29.GITHUB.IO/TIC-TAC-TOE-GAME', 26, H - 23);
+
+  dom.shareCaptionPreview.textContent = buildShareCaption();
+}
+
+function openShareModal() {
+  audio.playClick();
+  renderShareCard();
+  dom.shareModal.classList.remove('hidden');
+}
+
+function openInfoModal(key) {
+  audio.playClick();
+  const titles = { howto: 'HOW TO PLAY', about: 'ABOUT TIC-TAC-3310', privacy: 'PRIVACY POLICY' };
+  dom.infoModalTitle.textContent = titles[key] || 'INFO';
+  dom.infoModalBody.innerHTML = INFO_CONTENT[key] || '';
+  dom.infoModal.classList.remove('hidden');
+}
+
+/* --------------------------------------------------------------------------
+   Score Reset, Drawers & Events
    -------------------------------------------------------------------------- */
 function resetAllSessionScores() {
   sessionStats = createInitialStats();
@@ -976,14 +1594,19 @@ function resetAllSessionScores() {
   }
 }
 
-function toggleAiConfigDrawer(forceOpen = null) {
-  const isCollapsed = dom.aiConfigPanel.classList.contains('collapsed');
-  const shouldOpen = forceOpen !== null ? forceOpen : isCollapsed;
+function toggleDrawers(openWhich) {
+  const openAi = openWhich === 'ai';
+  const openOnline = openWhich === 'online';
 
-  dom.aiConfigPanel.classList.toggle('collapsed', !shouldOpen);
-  dom.aiConfigPanel.setAttribute('aria-hidden', String(!shouldOpen));
-  dom.modeAiBtn.classList.toggle('selected-mode', shouldOpen);
-  dom.modeAiBtn.setAttribute('aria-expanded', String(shouldOpen));
+  dom.aiConfigPanel.classList.toggle('collapsed', !openAi);
+  dom.aiConfigPanel.setAttribute('aria-hidden', String(!openAi));
+  dom.modeAiBtn.classList.toggle('selected-mode', openAi);
+  dom.modeAiBtn.setAttribute('aria-expanded', String(openAi));
+
+  dom.onlineConfigPanel.classList.toggle('collapsed', !openOnline);
+  dom.onlineConfigPanel.setAttribute('aria-hidden', String(!openOnline));
+  dom.modeOnlineBtn.classList.toggle('selected-mode', openOnline);
+  dom.modeOnlineBtn.setAttribute('aria-expanded', String(openOnline));
 }
 
 function bindEvents() {
@@ -993,7 +1616,7 @@ function bindEvents() {
     if (state.screen === 'game') {
       showScreen('landing');
     } else {
-      toggleAiConfigDrawer(false);
+      toggleDrawers(null);
     }
   });
 
@@ -1009,34 +1632,40 @@ function bindEvents() {
     audio.playClick();
   });
 
-  // Landing Modifiers: Rule & Blitz
+  // Landing Modifiers
   dom.ruleBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       audio.playClick();
       state.rule = btn.dataset.rule;
-      dom.ruleBtns.forEach(b => b.classList.toggle('active', b === btn));
+      syncModifierButtons();
     });
   });
 
   dom.blitzToggleBtn.addEventListener('click', () => {
     audio.playClick();
     state.blitzEnabled = !state.blitzEnabled;
-    dom.blitzToggleBtn.classList.toggle('active', state.blitzEnabled);
-    dom.blitzToggleBtn.textContent = state.blitzEnabled ? '5S ON' : 'OFF';
-    dom.blitzToggleBtn.setAttribute('aria-pressed', String(state.blitzEnabled));
+    syncModifierButtons();
   });
 
-  // Landing Mode Cards
+  // Mode Cards
   dom.mode1v1Btn.addEventListener('click', () => {
-    toggleAiConfigDrawer(false);
+    toggleDrawers(null);
     startMatch('pvp');
   });
 
   dom.modeAiBtn.addEventListener('click', () => {
     audio.playClick();
-    toggleAiConfigDrawer();
+    const isCollapsed = dom.aiConfigPanel.classList.contains('collapsed');
+    toggleDrawers(isCollapsed ? 'ai' : null);
   });
 
+  dom.modeOnlineBtn.addEventListener('click', () => {
+    audio.playClick();
+    const isCollapsed = dom.onlineConfigPanel.classList.contains('collapsed');
+    toggleDrawers(isCollapsed ? 'online' : null);
+  });
+
+  // AI Drawer
   dom.levelBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       audio.playClick();
@@ -1054,13 +1683,50 @@ function bindEvents() {
   });
 
   dom.launchAiBtn.addEventListener('click', () => {
-    toggleAiConfigDrawer(false);
+    toggleDrawers(null);
     startMatch('ai');
+  });
+
+  // Online Lobby
+  dom.createRoomBtn.addEventListener('click', () => {
+    audio.playClick();
+    hostOnlineRoom();
+  });
+
+  dom.copyInviteBtn.addEventListener('click', () => {
+    audio.playClick();
+    navigator.clipboard?.writeText(dom.inviteLinkInput.value).catch(() => {});
+    dom.copyInviteBtn.textContent = 'COPIED!';
+    setTimeout(() => { dom.copyInviteBtn.textContent = 'COPY LINK'; }, 1500);
+  });
+
+  dom.nativeShareInviteBtn.addEventListener('click', () => {
+    audio.playClick();
+    if (navigator.share) {
+      navigator.share({
+        title: 'Challenge me on TIC-TAC-3310!',
+        text: `Join my Nokia 3310 Tic-Tac-Toe room (${online.roomCode}):`,
+        url: dom.inviteLinkInput.value
+      }).catch(() => {});
+    } else {
+      navigator.clipboard?.writeText(dom.inviteLinkInput.value).catch(() => {});
+      dom.nativeShareInviteBtn.textContent = 'COPIED!';
+      setTimeout(() => { dom.nativeShareInviteBtn.textContent = 'SHARE'; }, 1500);
+    }
+  });
+
+  dom.joinRoomBtn.addEventListener('click', () => {
+    audio.playClick();
+    joinOnlineRoom(dom.joinCodeInput.value);
+  });
+
+  dom.joinCodeInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') joinOnlineRoom(dom.joinCodeInput.value);
   });
 
   dom.landingResetScores.addEventListener('click', resetAllSessionScores);
 
-  // Game Arena Controls
+  // Arena Controls
   dom.cells.forEach(cell => {
     cell.addEventListener('click', () => {
       handleHumanCellClick(Number(cell.dataset.index));
@@ -1068,8 +1734,10 @@ function bindEvents() {
   });
 
   dom.nextRoundBtn.addEventListener('click', () => {
-    startNewRound(true);
+    startNewRound(true, false);
   });
+
+  dom.shareCardBtn.addEventListener('click', openShareModal);
 
   dom.switchModeBtn.addEventListener('click', () => {
     audio.playClick();
@@ -1088,13 +1756,60 @@ function bindEvents() {
     });
   });
 
-  // Nokia Keypad Shortcuts (1-9) + R for New Round
+  dom.reactBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      audio.playClick();
+      const text = btn.dataset.react;
+      sendOnlinePayload({ type: 'react', text });
+      setQuip(`► YOU SENT: "${text}"`);
+    });
+  });
+
+  // Share Card Modal
+  dom.closeShareModal.addEventListener('click', () => {
+    audio.playClick();
+    dom.shareModal.classList.add('hidden');
+  });
+
+  dom.downloadCardBtn.addEventListener('click', () => {
+    audio.playClick();
+    const link = document.createElement('a');
+    link.download = 'tic-tac-3310-card.png';
+    link.href = dom.shareCanvas.toDataURL('image/png');
+    link.click();
+  });
+
+  dom.copyCardTextBtn.addEventListener('click', () => {
+    audio.playClick();
+    navigator.clipboard?.writeText(buildShareCaption()).catch(() => {});
+    dom.copyCardTextBtn.textContent = 'COPIED!';
+    setTimeout(() => { dom.copyCardTextBtn.textContent = 'COPY TEXT + LINK'; }, 1500);
+  });
+
+  // Info Modal & Footer
+  dom.footerLinkBtns.forEach(btn => {
+    btn.addEventListener('click', () => openInfoModal(btn.dataset.modal));
+  });
+
+  const closeInfo = () => {
+    audio.playClick();
+    dom.infoModal.classList.add('hidden');
+  };
+  dom.closeInfoModal.addEventListener('click', closeInfo);
+  dom.okInfoModal.addEventListener('click', closeInfo);
+
+  // Keyboard Shortcuts
   window.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      dom.shareModal.classList.add('hidden');
+      dom.infoModal.classList.add('hidden');
+      return;
+    }
     if (state.screen !== 'game') return;
     if (e.key >= '1' && e.key <= '9') {
       handleHumanCellClick(Number(e.key) - 1);
     } else if (e.key === 'r' || e.key === 'R') {
-      startNewRound(true);
+      startNewRound(true, false);
     }
   });
 }
@@ -1102,9 +1817,17 @@ function bindEvents() {
 /* --------------------------------------------------------------------------
    Boot
    -------------------------------------------------------------------------- */
+const urlRoom = new URLSearchParams(window.location.search).get('room');
+initBootSplash(Boolean(urlRoom));
 buildSkyline();
 applyPalette(0);
 setMascotMood('idle');
 updateBatteryMeter();
+syncModifierButtons();
 bindEvents();
 updateLandingSessionBar();
+
+if (urlRoom) {
+  toggleDrawers('online');
+  joinOnlineRoom(urlRoom);
+}

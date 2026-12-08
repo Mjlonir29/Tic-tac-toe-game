@@ -1,16 +1,17 @@
 # Tic-Tac-Toe 3310 Edition
 
-A retro Nokia 3310 dot-matrix LCD inspired Tic-Tac-Toe web game built with vanilla HTML, CSS, and JavaScript.
+A retro Nokia 3310 dot-matrix LCD inspired Tic-Tac-Toe web game built with vanilla HTML, CSS, JavaScript, and PeerJS WebRTC.
 
 ## Features
-- **Nokia 3310 Pixel LCD Aesthetic**: Dot-matrix pixel grid, chunky pixel typography, reactive pixel mascot, streak-driven battery meter, giant pixel-block skyline landing page, and a 4-way palette cycler (**Lime**, **Night**, **Amber**, **Mono**).
-- **Two Game Modes & Two Rule Sets**:
+- **Nokia 3310 Pixel LCD Aesthetic**: Dot-matrix pixel grid, skippable boot splash, reactive pixel mascot, streak-driven battery meter, giant pixel-block skyline landing page, and a 4-way palette cycler (**Lime**, **Night**, **Amber**, **Mono**).
+- **Three Game Modes**:
   - **1V1 Local Duel**: Pass-and-play two-player mode.
-  - **VS AI (CPU)**: Single-player against the 3310 CPU with **Easy**, **Medium**, and **Hard (Minimax)** difficulty levels, plus X/O side selection.
-  - **Classic vs. Infinite 3-Mark Rule**: In **∞ 3-Mark** mode, each player can hold at most 3 marks on the board — placing a 4th vanishes the oldest mark (highlighted with a blinking `NEXT OUT` indicator), eliminating draws!
-- **Blitz 5-Second Turn Timer**: Optional 5-second countdown bar with warning ticks and automatic fallback moves on timeout.
-- **8-Bit Web Audio Sound Effects**: Synthesized retro square/triangle/sawtooth chiptunes for startup, clicks, moves, mark vanish, blitz ticks, timeouts, victory fanfare, loss, and draws (with mute toggle).
-- **Session Scoreboard**: Tracks wins, draws, streaks, and total rounds in memory across rounds and menu navigation until the page is refreshed.
+  - **VS AI (CPU)**: Single-player against the 3310 CPU with **Easy**, **Medium**, and **Hard (Minimax)** difficulty levels, X/O side selection, and retro CPU quips.
+  - **Online 1V1 (Invite Link / Room Code)**: Peer-to-peer WebRTC rooms via PeerJS (plus same-browser BroadcastChannel sync) with shareable `?room=` links and in-game quick reactions (`GG!`, `NICE!`, `OOF!`, `REMATCH!`).
+- **Classic & Infinite 3-Mark Rules**: In **∞ 3-Mark** mode, each player can hold at most 3 marks on the board — placing a 4th vanishes the oldest mark (`NEXT OUT`), eliminating draws.
+- **Blitz 5-Second Turn Timer**: Optional 5-second shot clock with warning ticks and automatic fallback moves on timeout.
+- **Shareable Result / Streak Card**: Generates a downloadable 640×360 pixel-art PNG snapshot of your board, score, and streak in the active LCD palette.
+- **SEO & AdSense Ready**: Includes Open Graph & Twitter card meta tags, `og-preview.png`, `favicon.svg`, `manifest.webmanifest`, `robots.txt`, `sitemap.xml`, `VideoGame` JSON-LD schema, and in-app **How To Play**, **About**, and **Privacy** modals.
 
-## Running Locally
-Open `index.html` directly in any modern browser or serve the folder with any static HTTP server.
+## Running Locally & Deploying
+Open `index.html` via any static HTTP server (or enable **GitHub Pages** on `main` in repository **Settings → Pages**).

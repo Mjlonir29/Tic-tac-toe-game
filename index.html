@@ -3,7 +3,50 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TIC-TAC-3310 // Retro LCD Arena</title>
+  <title>TIC-TAC-3310 // Retro Nokia 3310 Tic-Tac-Toe Online, AI &amp; 3-Mark Mode</title>
+  <meta name="description" content="Play free retro Nokia 3310 LCD Tic-Tac-Toe online! Invite friends via a 1V1 room link, battle unbeatable Minimax AI, try Infinite 3-Mark mode (zero draws), and race the 5s Blitz timer.">
+  <meta name="keywords" content="nokia 3310 tic tac toe, retro tic tac toe, online 1v1 tic tac toe, infinite 3 mark tic tac toe, pixel tic tac toe, minimax ai tic tac toe">
+  <meta name="author" content="Mjlonir29">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#94c11f">
+  <link rel="canonical" href="https://mjlonir29.github.io/Tic-tac-toe-game/">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+
+  <!-- Open Graph / Social Share Preview -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TIC-TAC-3310 // Retro Nokia LCD Tic-Tac-Toe">
+  <meta property="og:description" content="Play 1V1 online with a friend via invite link, challenge Boss 3310 AI, or try Infinite 3-Mark &amp; 5s Blitz mode in classic Nokia 3310 dot-matrix style!">
+  <meta property="og:url" content="https://mjlonir29.github.io/Tic-tac-toe-game/">
+  <meta property="og:image" content="https://mjlonir29.github.io/Tic-tac-toe-game/og-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="TIC-TAC-3310 // Retro Nokia LCD Tic-Tac-Toe">
+  <meta name="twitter:description" content="Online 1V1 invite links, Infinite 3-Mark mode, 5s Blitz timer, and 3-tier AI in authentic Nokia 3310 LCD style.">
+  <meta name="twitter:image" content="https://mjlonir29.github.io/Tic-tac-toe-game/og-preview.png">
+
+  <!-- Structured Data for Google Search -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "VideoGame",
+      "name": "TIC-TAC-3310",
+      "description": "Retro Nokia 3310 pixel LCD Tic-Tac-Toe featuring online 1V1 invite links, Infinite 3-Mark mode, 5-second Blitz timer, and 3-level Minimax AI.",
+      "genre": ["Puzzle", "Board Game", "Retro Arcade"],
+      "gamePlatform": "Web Browser",
+      "applicationCategory": "Game",
+      "operatingSystem": "Any",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
@@ -14,8 +57,20 @@
   <div class="lcd-grid-overlay" aria-hidden="true"></div>
   <div class="lcd-vignette" aria-hidden="true"></div>
 
-  <!-- Particle canvas for win bursts & pixel rain -->
+  <!-- Particle canvas for win bursts -->
   <div id="pixel-fx-layer" aria-hidden="true"></div>
+
+  <!-- Skippable 3310 Boot Splash -->
+  <div id="boot-splash" class="boot-splash" role="dialog" aria-label="3310 Boot Sequence">
+    <div class="boot-box">
+      <div class="boot-logo">NOKIA 3310 OS</div>
+      <div class="boot-sub">LOADING TIC-TAC-TOE...</div>
+      <div class="boot-progress-track">
+        <div class="boot-progress-fill"></div>
+      </div>
+      <div class="boot-skip">CLICK OR PRESS ANY KEY TO SKIP</div>
+    </div>
+  </div>
 
   <div class="app-shell">
     <!-- Nokia 3310 Style Top HUD -->
@@ -74,249 +129,341 @@
       </div>
     </header>
 
-    <!-- LANDING PAGE -->
     <main class="screens-root">
-    <section id="landing-screen" class="screen active-screen">
-      <section class="hero-stage">
-        <div class="hero-title-row">
-          <span class="hero-digits">TIC</span>
+      <!-- LANDING PAGE -->
+      <section id="landing-screen" class="screen active-screen">
+        <div class="hero-stage">
+          <div class="hero-title-row">
+            <span class="hero-digits">TIC</span>
 
-          <!-- Pixel Nokia 3310 Handset SVG -->
-          <div class="phone-emblem" aria-hidden="true">
-            <svg viewBox="0 0 36 56" class="pixel-svg phone-svg" shape-rendering="crispEdges">
-              <!-- Outer body -->
-              <rect x="6" y="1" width="24" height="3" />
-              <rect x="4" y="4" width="28" height="4" />
-              <rect x="2" y="8" width="32" height="22" />
-              <rect x="3" y="30" width="30" height="20" />
-              <rect x="5" y="50" width="26" height="4" />
-              <rect x="9" y="54" width="18" height="2" />
-              <!-- Speaker slit -->
-              <rect x="14" y="4" width="8" height="2" class="lcd-fill" />
-              <!-- Screen -->
-              <rect x="6" y="9" width="24" height="17" class="lcd-fill" />
-              <!-- Mini XO inside phone screen -->
-              <rect x="9" y="12" width="2" height="2" />
-              <rect x="13" y="12" width="2" height="2" />
-              <rect x="11" y="14" width="2" height="2" />
-              <rect x="9" y="16" width="2" height="2" />
-              <rect x="13" y="16" width="2" height="2" />
-              <rect x="20" y="12" width="6" height="2" />
-              <rect x="20" y="14" width="2" height="2" />
-              <rect x="24" y="14" width="2" height="2" />
-              <rect x="20" y="16" width="6" height="2" />
-              <!-- Nav keys -->
-              <rect x="13" y="28" width="10" height="3" class="lcd-fill" />
-              <rect x="7" y="29" width="4" height="2" class="lcd-fill" />
-              <rect x="25" y="29" width="4" height="2" class="lcd-fill" />
-              <!-- Keypad -->
-              <rect x="7" y="34" width="5" height="3" class="lcd-fill" />
-              <rect x="15" y="34" width="6" height="3" class="lcd-fill" />
-              <rect x="24" y="34" width="5" height="3" class="lcd-fill" />
-              <rect x="7" y="39" width="5" height="3" class="lcd-fill" />
-              <rect x="15" y="39" width="6" height="3" class="lcd-fill" />
-              <rect x="24" y="39" width="5" height="3" class="lcd-fill" />
-              <rect x="7" y="44" width="5" height="3" class="lcd-fill" />
-              <rect x="15" y="44" width="6" height="3" class="lcd-fill" />
-              <rect x="24" y="44" width="5" height="3" class="lcd-fill" />
-              <rect x="15" y="49" width="6" height="3" class="lcd-fill" />
+            <!-- Pixel Nokia 3310 Handset SVG -->
+            <div class="phone-emblem" aria-hidden="true">
+              <svg viewBox="0 0 36 56" class="pixel-svg phone-svg" shape-rendering="crispEdges">
+                <rect x="6" y="1" width="24" height="3" />
+                <rect x="4" y="4" width="28" height="4" />
+                <rect x="2" y="8" width="32" height="22" />
+                <rect x="3" y="30" width="30" height="20" />
+                <rect x="5" y="50" width="26" height="4" />
+                <rect x="9" y="54" width="18" height="2" />
+                <rect x="14" y="4" width="8" height="2" class="lcd-fill" />
+                <rect x="6" y="9" width="24" height="17" class="lcd-fill" />
+                <rect x="9" y="12" width="2" height="2" />
+                <rect x="13" y="12" width="2" height="2" />
+                <rect x="11" y="14" width="2" height="2" />
+                <rect x="9" y="16" width="2" height="2" />
+                <rect x="13" y="16" width="2" height="2" />
+                <rect x="20" y="12" width="6" height="2" />
+                <rect x="20" y="14" width="2" height="2" />
+                <rect x="24" y="14" width="2" height="2" />
+                <rect x="20" y="16" width="6" height="2" />
+                <rect x="13" y="28" width="10" height="3" class="lcd-fill" />
+                <rect x="7" y="29" width="4" height="2" class="lcd-fill" />
+                <rect x="25" y="29" width="4" height="2" class="lcd-fill" />
+                <rect x="7" y="34" width="5" height="3" class="lcd-fill" />
+                <rect x="15" y="34" width="6" height="3" class="lcd-fill" />
+                <rect x="24" y="34" width="5" height="3" class="lcd-fill" />
+                <rect x="7" y="39" width="5" height="3" class="lcd-fill" />
+                <rect x="15" y="39" width="6" height="3" class="lcd-fill" />
+                <rect x="24" y="39" width="5" height="3" class="lcd-fill" />
+                <rect x="7" y="44" width="5" height="3" class="lcd-fill" />
+                <rect x="15" y="44" width="6" height="3" class="lcd-fill" />
+                <rect x="24" y="44" width="5" height="3" class="lcd-fill" />
+                <rect x="15" y="49" width="6" height="3" class="lcd-fill" />
+              </svg>
+            </div>
+
+            <span class="hero-digits">TAC</span>
+          </div>
+
+          <div class="hero-subtitle-bar">
+            <span class="blink-cursor">►</span>
+            <span>LEGENDARY 3310 EDITION // ONLINE, AI &amp; 3-MARK</span>
+          </div>
+
+          <!-- Command Deck -->
+          <div class="command-deck">
+            <!-- Match Modifiers: Rule Set & Blitz Timer -->
+            <div class="modifiers-bar">
+              <div class="modifier-group" role="group" aria-label="Game Rule Mode">
+                <span class="mod-label">RULE:</span>
+                <button class="mod-btn active" type="button" data-rule="classic" title="Classic 3x3 Tic-Tac-Toe">
+                  CLASSIC
+                </button>
+                <button class="mod-btn" type="button" data-rule="infinite" title="Max 3 marks per player: oldest mark vanishes on 4th move (no draws!)">
+                  ∞ 3-MARK
+                </button>
+              </div>
+
+              <div class="modifier-group" role="group" aria-label="Blitz Turn Timer">
+                <span class="mod-label">BLITZ:</span>
+                <button id="blitz-toggle-btn" class="mod-btn" type="button" aria-pressed="false" title="5-second countdown per turn">
+                  OFF
+                </button>
+              </div>
+            </div>
+
+            <!-- 3 Mode Cards -->
+            <div class="mode-grid mode-grid-3">
+              <button id="mode-1v1-btn" class="pixel-card-btn" type="button">
+                <div class="card-badge">MODE 01</div>
+                <div class="card-title">1V1 LOCAL</div>
+                <div class="card-desc">SAME SCREEN DUEL<br>PLAYER X VS PLAYER O</div>
+                <div class="card-cta">[ ► PLAY NOW ]</div>
+              </button>
+
+              <button id="mode-ai-btn" class="pixel-card-btn" type="button" aria-expanded="false">
+                <div class="card-badge">MODE 02</div>
+                <div class="card-title">VS AI CPU</div>
+                <div class="card-desc">CHALLENGE THE 3310<br>3 DIFFICULTY LEVELS</div>
+                <div class="card-cta">[ ▼ PICK LEVEL ]</div>
+              </button>
+
+              <button id="mode-online-btn" class="pixel-card-btn" type="button" aria-expanded="false">
+                <div class="card-badge">MODE 03 • NEW</div>
+                <div class="card-title">ONLINE 1V1</div>
+                <div class="card-desc">PLAY WITH A FRIEND<br>INVITE LINK / CODE</div>
+                <div class="card-cta">[ ▼ ROOM LOBBY ]</div>
+              </button>
+            </div>
+
+            <!-- AI Level & Side Drawer -->
+            <div id="ai-config-panel" class="ai-config-panel collapsed" aria-hidden="true">
+              <div class="config-header">
+                <span>SELECT CPU DIFFICULTY</span>
+                <span class="config-hint">KEYS: 1-9 SUPPORTED</span>
+              </div>
+
+              <div class="level-grid" role="radiogroup" aria-label="AI Difficulty Level">
+                <button class="level-btn" type="button" data-level="easy">
+                  <span class="lvl-bars">▂</span>
+                  <span class="lvl-name">EASY</span>
+                  <span class="lvl-tag">ROOKIE</span>
+                </button>
+                <button class="level-btn selected" type="button" data-level="medium">
+                  <span class="lvl-bars">▂▅</span>
+                  <span class="lvl-name">MEDIUM</span>
+                  <span class="lvl-tag">TACTICAL</span>
+                </button>
+                <button class="level-btn" type="button" data-level="hard">
+                  <span class="lvl-bars">▂▅█</span>
+                  <span class="lvl-name">HARD</span>
+                  <span class="lvl-tag">BOSS 3310</span>
+                </button>
+              </div>
+
+              <div class="side-and-launch">
+                <div class="side-picker">
+                  <span class="side-label">YOU PLAY AS:</span>
+                  <button class="side-btn active" type="button" data-side="X">X (1ST)</button>
+                  <button class="side-btn" type="button" data-side="O">O (2ND)</button>
+                </div>
+                <button id="launch-ai-btn" class="pixel-action-btn pulse-btn" type="button">
+                  ► START AI BATTLE
+                </button>
+              </div>
+            </div>
+
+            <!-- Online 1V1 Room Lobby Drawer -->
+            <div id="online-config-panel" class="ai-config-panel collapsed" aria-hidden="true">
+              <div class="config-header">
+                <span>ONLINE 1V1 ROOM LOBBY (P2P)</span>
+                <span class="config-hint" id="online-status-badge">READY TO LINK</span>
+              </div>
+
+              <div class="online-lobby-grid">
+                <div class="online-box">
+                  <div class="online-box-title">HOST A MATCH (YOU = X)</div>
+                  <button id="create-room-btn" class="pixel-action-btn" type="button">
+                    + CREATE INVITE LINK
+                  </button>
+                  <div id="room-share-box" class="room-share-box hidden">
+                    <div class="room-code-line">
+                      ROOM: <strong id="room-code-display">------</strong>
+                    </div>
+                    <input id="invite-link-input" class="pixel-input" type="text" readonly aria-label="Invite Link">
+                    <div class="room-share-actions">
+                      <button id="copy-invite-btn" class="mini-pixel-btn" type="button">COPY LINK</button>
+                      <button id="native-share-invite-btn" class="mini-pixel-btn" type="button">SHARE</button>
+                    </div>
+                    <div id="host-wait-msg" class="wait-msg">WAITING FOR FRIEND TO JOIN...</div>
+                  </div>
+                </div>
+
+                <div class="online-box">
+                  <div class="online-box-title">JOIN FRIEND (YOU = O)</div>
+                  <div class="join-row">
+                    <input id="join-code-input" class="pixel-input code-input" type="text" maxlength="10" placeholder="CODE" aria-label="Room Code">
+                    <button id="join-room-btn" class="pixel-secondary-btn" type="button">JOIN</button>
+                  </div>
+                  <div id="join-status-msg" class="wait-msg">ENTER 6-CHAR CODE OR OPEN INVITE URL</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Persistent In-Memory Session Strip on Landing Page -->
+            <div id="landing-session-bar" class="landing-session-bar hidden">
+              <span class="session-pill">SESSION LIVE</span>
+              <span id="landing-session-summary">0 ROUNDS PLAYED</span>
+              <button id="landing-reset-scores" class="mini-pixel-btn" type="button">CLR SCORES</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pixel City/Block Skyline + Legal/SEO Footer -->
+        <div class="pixel-skyline">
+          <div id="skyline-blocks" class="skyline-blocks" aria-hidden="true"></div>
+          <div class="mega-brand-banner" aria-hidden="true">
+            <span>TIC·TAC·TOE</span>
+          </div>
+          <footer class="retro-footer">
+            <button class="footer-link-btn" type="button" data-modal="howto">HOW TO PLAY</button>
+            <button class="footer-link-btn" type="button" data-modal="about">ABOUT</button>
+            <button class="footer-link-btn" type="button" data-modal="privacy">PRIVACY</button>
+            <span class="footer-note">FREE RETRO WEB GAME • NO INSTALL REQUIRED</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- GAME ARENA -->
+      <section id="game-screen" class="screen">
+        <div class="arena-layout">
+          <!-- Active Match Header Banner -->
+          <div class="arena-top-strip">
+            <div class="mode-pill" id="active-mode-badge">1V1 DUEL</div>
+            <div class="rule-pill" id="active-rule-badge">CLASSIC</div>
+            <div class="streak-pill" id="streak-badge">STREAK: 0</div>
+            <div class="round-pill">ROUND <span id="round-counter">1</span></div>
+          </div>
+
+          <!-- Full Session Scoreboard (Persists Until Page Refresh) -->
+          <div class="scoreboard-panel" aria-label="Session Scoreboard">
+            <div class="score-box score-x" id="box-p1">
+              <div class="score-label" id="label-p1">PLAYER X</div>
+              <div class="score-value" id="score-x">0</div>
+            </div>
+            <div class="score-box score-draw">
+              <div class="score-label">DRAWS</div>
+              <div class="score-value" id="score-draw">0</div>
+            </div>
+            <div class="score-box score-o" id="box-p2">
+              <div class="score-label" id="label-p2">PLAYER O</div>
+              <div class="score-value" id="score-o">0</div>
+            </div>
+          </div>
+
+          <!-- Secondary Mode Stats Strip -->
+          <div class="session-subbar">
+            <span id="mode-record-detail">SESSION TOTALS SAVED UNTIL REFRESH</span>
+            <span id="best-streak-label">BEST STREAK: 0</span>
+          </div>
+
+          <!-- Status LCD Banner -->
+          <div id="status-banner" class="status-banner" role="status" aria-live="polite">
+            <span id="status-text">PLAYER X TURN</span>
+          </div>
+
+          <!-- CPU Quip / Online Reaction Ticker -->
+          <div id="arena-quip" class="arena-quip">► TIP: KEYS 1-9 PLACE MARKS • R = NEW ROUND</div>
+
+          <!-- Blitz 5s Countdown Bar -->
+          <div id="blitz-bar-wrap" class="blitz-bar-wrap hidden" aria-label="Turn Countdown">
+            <div class="blitz-meta">
+              <span>BLITZ TIMER</span>
+              <span id="blitz-seconds">5.0S</span>
+            </div>
+            <div class="blitz-track">
+              <div id="blitz-fill" class="blitz-fill"></div>
+            </div>
+          </div>
+
+          <!-- 3x3 Pixel LCD Grid -->
+          <div class="board-frame" id="board-frame">
+            <div class="board-grid" id="board-grid" role="grid" aria-label="Tic Tac Toe Board">
+              <button class="cell" type="button" data-index="0" aria-label="Cell 1"><span class="key-hint">1</span><span class="glyph-slot"></span></button>
+              <button class="cell" type="button" data-index="1" aria-label="Cell 2"><span class="key-hint">2</span><span class="glyph-slot"></span></button>
+              <button class="cell" type="button" data-index="2" aria-label="Cell 3"><span class="key-hint">3</span><span class="glyph-slot"></span></button>
+              <button class="cell" type="button" data-index="3" aria-label="Cell 4"><span class="key-hint">4</span><span class="glyph-slot"></span></button>
+              <button class="cell" type="button" data-index="4" aria-label="Cell 5"><span class="key-hint">5</span><span class="glyph-slot"></span></button>
+              <button class="cell" type="button" data-index="5" aria-label="Cell 6"><span class="key-hint">6</span><span class="glyph-slot"></span></button>
+              <button class="cell" type="button" data-index="6" aria-label="Cell 7"><span class="key-hint">7</span><span class="glyph-slot"></span></button>
+              <button class="cell" type="button" data-index="7" aria-label="Cell 8"><span class="key-hint">8</span><span class="glyph-slot"></span></button>
+              <button class="cell" type="button" data-index="8" aria-label="Cell 9"><span class="key-hint">9</span><span class="glyph-slot"></span></button>
+            </div>
+            <!-- Animated Pixel Win Strike Overlay -->
+            <svg id="win-line-svg" class="win-line-svg" viewBox="0 0 300 300" aria-hidden="true">
+              <line id="win-line" x1="0" y1="0" x2="0" y2="0" />
             </svg>
           </div>
 
-          <span class="hero-digits">TAC</span>
-        </div>
-
-        <div class="hero-subtitle-bar">
-          <span class="blink-cursor">►</span>
-          <span>LEGENDARY 3310 EDITION // SELECT YOUR BATTLE</span>
-        </div>
-
-        <!-- Mode Selection Panel -->
-        <div class="command-deck">
-          <!-- Match Modifiers: Rule Set & Blitz Timer -->
-          <div class="modifiers-bar">
-            <div class="modifier-group" role="group" aria-label="Game Rule Mode">
-              <span class="mod-label">RULE:</span>
-              <button class="mod-btn active" type="button" data-rule="classic" title="Classic 3x3 Tic-Tac-Toe">
-                CLASSIC
-              </button>
-              <button class="mod-btn" type="button" data-rule="infinite" title="Max 3 marks per player: oldest mark vanishes on 4th move (no draws!)">
-                ∞ 3-MARK
-              </button>
-            </div>
-
-            <div class="modifier-group" role="group" aria-label="Blitz Turn Timer">
-              <span class="mod-label">BLITZ:</span>
-              <button id="blitz-toggle-btn" class="mod-btn" type="button" aria-pressed="false" title="5-second countdown per turn">
-                OFF
-              </button>
-            </div>
+          <!-- Online Quick Reactions (visible only in Online 1V1) -->
+          <div id="online-react-bar" class="arena-ai-bar hidden">
+            <span>QUICK CHAT:</span>
+            <button class="mini-lvl-btn react-btn" type="button" data-react="GG!">GG!</button>
+            <button class="mini-lvl-btn react-btn" type="button" data-react="NICE!">NICE!</button>
+            <button class="mini-lvl-btn react-btn" type="button" data-react="OOF!">OOF!</button>
+            <button class="mini-lvl-btn react-btn" type="button" data-react="REMATCH!">REMATCH!</button>
           </div>
 
-          <div class="mode-grid">
-            <button id="mode-1v1-btn" class="pixel-card-btn" type="button">
-              <div class="card-badge">MODE 01</div>
-              <div class="card-title">1V1 DUEL</div>
-              <div class="card-desc">LOCAL PASS &amp; PLAY<br>PLAYER X VS PLAYER O</div>
-              <div class="card-cta">[ ► PLAY NOW ]</div>
+          <!-- Arena Controls -->
+          <div class="arena-controls">
+            <button id="next-round-btn" class="pixel-action-btn" type="button">
+              ↻ NEW ROUND
             </button>
-
-            <button id="mode-ai-btn" class="pixel-card-btn" type="button" aria-expanded="false">
-              <div class="card-badge">MODE 02</div>
-              <div class="card-title">VS AI CPU</div>
-              <div class="card-desc">CHALLENGE THE 3310<br>3 DIFFICULTY LEVELS</div>
-              <div class="card-cta">[ ▼ PICK LEVEL ]</div>
+            <button id="share-card-btn" class="pixel-secondary-btn" type="button">
+              ★ SHARE CARD
+            </button>
+            <button id="switch-mode-btn" class="pixel-secondary-btn" type="button">
+              ◀ MENU
+            </button>
+            <button id="reset-scores-btn" class="pixel-secondary-btn danger-btn" type="button">
+              ✕ CLR
             </button>
           </div>
 
-          <!-- AI Level & Side Drawer -->
-          <div id="ai-config-panel" class="ai-config-panel collapsed" aria-hidden="true">
-            <div class="config-header">
-              <span>SELECT CPU DIFFICULTY</span>
-              <span class="config-hint">KEYS: 1-9 SUPPORTED</span>
-            </div>
-
-            <div class="level-grid" role="radiogroup" aria-label="AI Difficulty Level">
-              <button class="level-btn" type="button" data-level="easy">
-                <span class="lvl-bars">▂</span>
-                <span class="lvl-name">EASY</span>
-                <span class="lvl-tag">ROOKIE</span>
-              </button>
-              <button class="level-btn selected" type="button" data-level="medium">
-                <span class="lvl-bars">▂▅</span>
-                <span class="lvl-name">MEDIUM</span>
-                <span class="lvl-tag">TACTICAL</span>
-              </button>
-              <button class="level-btn" type="button" data-level="hard">
-                <span class="lvl-bars">▂▅█</span>
-                <span class="lvl-name">HARD</span>
-                <span class="lvl-tag">BOSS 3310</span>
-              </button>
-            </div>
-
-            <div class="side-and-launch">
-              <div class="side-picker">
-                <span class="side-label">YOU PLAY AS:</span>
-                <button class="side-btn active" type="button" data-side="X">X (1ST)</button>
-                <button class="side-btn" type="button" data-side="O">O (2ND)</button>
-              </div>
-              <button id="launch-ai-btn" class="pixel-action-btn pulse-btn" type="button">
-                ► START AI BATTLE
-              </button>
-            </div>
-          </div>
-
-          <!-- Persistent In-Memory Session Strip on Landing Page -->
-          <div id="landing-session-bar" class="landing-session-bar hidden">
-            <span class="session-pill">SESSION LIVE</span>
-            <span id="landing-session-summary">0 ROUNDS PLAYED</span>
-            <button id="landing-reset-scores" class="mini-pixel-btn" type="button">CLR SCORES</button>
+          <!-- Quick AI Level Switcher inside Arena when in AI mode -->
+          <div id="arena-ai-bar" class="arena-ai-bar hidden">
+            <span>AI LVL:</span>
+            <button class="mini-lvl-btn" type="button" data-level="easy">EASY</button>
+            <button class="mini-lvl-btn" type="button" data-level="medium">MED</button>
+            <button class="mini-lvl-btn" type="button" data-level="hard">HARD</button>
           </div>
         </div>
       </section>
-
-      <!-- Pixel City/Block Skyline Footer (Homage to 3310 Banner) -->
-      <section class="pixel-skyline" aria-hidden="true">
-        <div id="skyline-blocks" class="skyline-blocks"></div>
-        <div class="mega-brand-banner">
-          <span>TIC·TAC·TOE</span>
-        </div>
-      </section>
-    </section>
-
-    <!-- GAME ARENA -->
-    <section id="game-screen" class="screen">
-      <section class="arena-layout">
-        <!-- Active Match Header Banner -->
-        <div class="arena-top-strip">
-          <div class="mode-pill" id="active-mode-badge">1V1 DUEL</div>
-          <div class="rule-pill" id="active-rule-badge">CLASSIC</div>
-          <div class="streak-pill" id="streak-badge">STREAK: 0</div>
-          <div class="round-pill">ROUND <span id="round-counter">1</span></div>
-        </div>
-
-        <!-- Full Session Scoreboard (Persists Until Page Refresh) -->
-        <div class="scoreboard-panel" aria-label="Session Scoreboard">
-          <div class="score-box score-x" id="box-p1">
-            <div class="score-label" id="label-p1">PLAYER X</div>
-            <div class="score-value" id="score-x">0</div>
-          </div>
-          <div class="score-box score-draw">
-            <div class="score-label">DRAWS</div>
-            <div class="score-value" id="score-draw">0</div>
-          </div>
-          <div class="score-box score-o" id="box-p2">
-            <div class="score-label" id="label-p2">PLAYER O</div>
-            <div class="score-value" id="score-o">0</div>
-          </div>
-        </div>
-
-        <!-- Secondary Mode Stats Strip -->
-        <div class="session-subbar">
-          <span id="mode-record-detail">SESSION TOTALS SAVED UNTIL REFRESH</span>
-          <span id="best-streak-label">BEST STREAK: 0</span>
-        </div>
-
-        <!-- Status LCD Banner -->
-        <div id="status-banner" class="status-banner" role="status" aria-live="polite">
-          <span id="status-text">PLAYER X TURN</span>
-        </div>
-
-        <!-- Blitz 5s Countdown Bar -->
-        <div id="blitz-bar-wrap" class="blitz-bar-wrap hidden" aria-label="Turn Countdown">
-          <div class="blitz-meta">
-            <span>BLITZ TIMER</span>
-            <span id="blitz-seconds">5.0S</span>
-          </div>
-          <div class="blitz-track">
-            <div id="blitz-fill" class="blitz-fill"></div>
-          </div>
-        </div>
-
-        <!-- 3x3 Pixel LCD Grid -->
-        <div class="board-frame" id="board-frame">
-          <div class="board-grid" id="board-grid" role="grid" aria-label="Tic Tac Toe Board">
-            <button class="cell" type="button" data-index="0" aria-label="Cell 1"><span class="key-hint">1</span><span class="glyph-slot"></span></button>
-            <button class="cell" type="button" data-index="1" aria-label="Cell 2"><span class="key-hint">2</span><span class="glyph-slot"></span></button>
-            <button class="cell" type="button" data-index="2" aria-label="Cell 3"><span class="key-hint">3</span><span class="glyph-slot"></span></button>
-            <button class="cell" type="button" data-index="3" aria-label="Cell 4"><span class="key-hint">4</span><span class="glyph-slot"></span></button>
-            <button class="cell" type="button" data-index="4" aria-label="Cell 5"><span class="key-hint">5</span><span class="glyph-slot"></span></button>
-            <button class="cell" type="button" data-index="5" aria-label="Cell 6"><span class="key-hint">6</span><span class="glyph-slot"></span></button>
-            <button class="cell" type="button" data-index="6" aria-label="Cell 7"><span class="key-hint">7</span><span class="glyph-slot"></span></button>
-            <button class="cell" type="button" data-index="7" aria-label="Cell 8"><span class="key-hint">8</span><span class="glyph-slot"></span></button>
-            <button class="cell" type="button" data-index="8" aria-label="Cell 9"><span class="key-hint">9</span><span class="glyph-slot"></span></button>
-          </div>
-          <!-- Animated Pixel Win Strike Overlay -->
-          <svg id="win-line-svg" class="win-line-svg" viewBox="0 0 300 300" aria-hidden="true">
-            <line id="win-line" x1="0" y1="0" x2="0" y2="0" />
-          </svg>
-        </div>
-
-        <!-- Arena Controls -->
-        <div class="arena-controls">
-          <button id="next-round-btn" class="pixel-action-btn" type="button">
-            ↻ NEW ROUND
-          </button>
-          <button id="switch-mode-btn" class="pixel-secondary-btn" type="button">
-            ◀ CHANGE MODE
-          </button>
-          <button id="reset-scores-btn" class="pixel-secondary-btn danger-btn" type="button">
-            ✕ CLR SCORES
-          </button>
-        </div>
-
-        <!-- Quick AI Level Switcher inside Arena when in AI mode -->
-        <div id="arena-ai-bar" class="arena-ai-bar hidden">
-          <span>AI LVL:</span>
-          <button class="mini-lvl-btn" type="button" data-level="easy">EASY</button>
-          <button class="mini-lvl-btn" type="button" data-level="medium">MED</button>
-          <button class="mini-lvl-btn" type="button" data-level="hard">HARD</button>
-        </div>
-      </section>
-    </section>
     </main>
   </div>
 
-  <script src="script.js"></script>
+  <!-- Shareable Result / Streak Card Modal -->
+  <div id="share-modal" class="lcd-modal hidden" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+    <div class="lcd-modal-box">
+      <div class="lcd-modal-header">
+        <span id="share-modal-title">SHAREABLE 3310 RESULT CARD</span>
+        <button id="close-share-modal" class="mini-pixel-btn" type="button">X</button>
+      </div>
+      <canvas id="share-canvas" width="640" height="360" class="share-canvas"></canvas>
+      <p id="share-caption-preview" class="share-caption"></p>
+      <div class="modal-actions">
+        <button id="download-card-btn" class="pixel-action-btn" type="button">▼ DOWNLOAD PNG</button>
+        <button id="copy-card-text-btn" class="pixel-secondary-btn" type="button">COPY TEXT + LINK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- About / How To Play / Privacy Modal (No page reload, preserves session!) -->
+  <div id="info-modal" class="lcd-modal hidden" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+    <div class="lcd-modal-box">
+      <div class="lcd-modal-header">
+        <span id="info-modal-title">INFO</span>
+        <button id="close-info-modal" class="mini-pixel-btn" type="button">X</button>
+      </div>
+      <div id="info-modal-body" class="info-modal-body"></div>
+      <div class="modal-actions">
+        <button id="ok-info-modal" class="pixel-action-btn" type="button">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PeerJS for Serverless P2P Online 1V1 Rooms -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <script src="script.js" defer></script>
 </body>
 </html>
