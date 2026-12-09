@@ -11,6 +11,9 @@ A retro Nokia 3310 dot-matrix LCD inspired Tic-Tac-Toe web game built with vanil
 - **Classic & Infinite 3-Mark Rules**: In **∞ 3-Mark** mode, each player can hold at most 3 marks on the board — placing a 4th vanishes the oldest mark (`NEXT OUT`), eliminating draws.
 - **Blitz 5-Second Turn Timer**: Optional 5-second shot clock with warning ticks and automatic fallback moves on timeout.
 - **Shareable Result / Streak Card**: Generates a downloadable 640×360 pixel-art PNG snapshot of your board, score, and streak in the active LCD palette.
+- **Browser Back Button & Keyboard Support**: Native `history.pushState`/`popstate` navigation so browser Back returns from modals or the game arena to the landing page instead of leaving the site, plus `1–9`, Arrow keys + `Enter`, `R` (new round), and `M` (menu).
+- **Instant Replay, Fair Alternating Starters & Match Log**: Rewatch any finished round move-by-move with `▶ REPLAY`, alternate opening turns (`X` / `O`) across rounds, and inspect every round in the in-session `LOG` modal.
+- **3-Mode 8-Bit Web Audio SFX**: Cycle `SFX: 3310` (Nokia square wave), `SFX: CHIPS` (dual-oscillator chiptune), and `SFX: OFF` (saved along with your preferred LCD palette).
 - **SEO & AdSense Ready**: Includes Open Graph & Twitter card meta tags, `og-preview.png`, `favicon.svg`, `manifest.webmanifest`, `robots.txt`, `sitemap.xml`, `VideoGame` JSON-LD schema, and in-app **How To Play**, **About**, and **Privacy** modals.
 
 ## Running Locally & Deploying

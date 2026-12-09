@@ -822,6 +822,12 @@ body {
   background: var(--lcd-bg-dim);
 }
 
+.cell:focus-visible {
+  outline: 4px solid var(--lcd-accent-red);
+  outline-offset: -5px;
+  z-index: 2;
+}
+
 .cell:hover:not(.occupied):not(.locked)::after {
   content: attr(data-preview);
   position: absolute;
@@ -1312,6 +1318,32 @@ body {
   margin: 0;
 }
 
+.session-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.log-item {
+  border: 2px solid var(--lcd-ink);
+  background: var(--lcd-bg-dim);
+  padding: 8px 10px;
+  font-family: var(--font-lcd);
+  font-size: 1.2rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -1326,6 +1358,31 @@ body {
 /* ==========================================================================
    Responsive Tweaks
    ========================================================================== */
+
+@media (max-height: 820px) and (min-width: 761px) {
+  .hero-stage {
+    padding: 12px 18px 6px;
+    gap: 11px;
+  }
+
+  .pixel-card-btn {
+    padding: 13px 14px;
+    gap: 7px;
+  }
+
+  .skyline-blocks {
+    height: 30px;
+  }
+
+  .arena-layout {
+    padding: 10px 16px 16px;
+    gap: 9px;
+  }
+
+  .board-frame {
+    width: min(315px, 86vw);
+  }
+}
 
 @media (max-width: 760px) {
   .mode-grid-3,

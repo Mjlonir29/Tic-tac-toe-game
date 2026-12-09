@@ -59,7 +59,7 @@ const INFO_CONTENT = {
     <p>• <strong>∞ 3-MARK MODE:</strong> Max 3 marks per player. Placing a 4th vanishes your oldest mark (marked NEXT OUT) — zero draws!</p>
     <p>• <strong>BLITZ 5S:</strong> 5-second shot clock per turn. Timeouts trigger an automatic random move.</p>
     <h3>SHORTCUTS</h3>
-    <p>• Keys <strong>1–9</strong> place marks; <strong>R</strong> starts a new round.</p>
+    <p>• Keys <strong>1–9</strong> or <strong>Arrow Keys + Enter</strong> place marks; <strong>R</strong> starts a new round; <strong>M</strong> or browser <strong>Back</strong> returns to Menu.</p>
   `,
   about: `
     <h3>ABOUT TIC-TAC-3310</h3>
@@ -79,10 +79,24 @@ const INFO_CONTENT = {
 /* --------------------------------------------------------------------------
    Web Audio 8-Bit Chiptune Synthesizer
    -------------------------------------------------------------------------- */
+const SOUND_MODES = [
+  { id: '3310', label: '3310' },
+  { id: 'chips', label: 'CHIPS' },
+  { id: 'off', label: 'OFF' }
+];
+
 class RetroAudio {
   constructor() {
     this.ctx = null;
-    this.enabled = true;
+    this.modeIndex = 0; // 0: 3310, 1: chips, 2: off
+  }
+
+  get enabled() {
+    return SOUND_MODES[this.modeIndex].id !== 'off';
+  }
+
+  get modeId() {
+    return SOUND_MODES[this.modeIndex].id;
   }
 
   ensureContext() {
@@ -106,7 +120,7 @@ class RetroAudio {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
-    osc.type = type;
+    osc.type = this.modeId === 'chips' && type === 'square' ? 'triangle' : type;
     osc.frequency.setValueAtTime(freq, start);
 
     gain.gain.setValueAtTime(0.0001, start);
@@ -117,6 +131,20 @@ class RetroAudio {
     gain.connect(ctx.destination);
     osc.start(start);
     osc.stop(start + duration + 0.02);
+
+    if (this.modeId === 'chips' && duration >= 0.07) {
+      const harm = ctx.createOscillator();
+      const harmGain = ctx.createGain();
+      harm.type = 'square';
+      harm.frequency.setValueAtTime(freq * 1.5, start);
+      harmGain.gain.setValueAtTime(0.0001, start);
+      harmGain.gain.exponentialRampToValueAtTime(gainPeak * 0.35, start + 0.01);
+      harmGain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      harm.connect(harmGain);
+      harmGain.connect(ctx.destination);
+      harm.start(start);
+      harm.stop(start + duration + 0.02);
+    }
   }
 
   playClick() {
@@ -202,7 +230,8 @@ function createInitialStats() {
     },
     currentStreak: 0,
     bestStreak: 0,
-    totalRounds: 0
+    totalRounds: 0,
+    history: []
   };
 }
 
@@ -219,8 +248,14 @@ const state = {
   paletteIndex: 0,
   aiLevel: 'medium',     // 'easy' | 'medium' | 'hard'
   humanSide: 'X',        // 'X' | 'O'
+  roundStarter: 'X',     // Alternates X / O across rounds for fairness
   board: Array(9).fill(''),
   moveQueues: { X: [], O: [] },
+  currentMoves: [],
+  lastRoundMoves: [],
+  lastRoundResult: null,
+  replaying: false,
+  replayTimers: [],
   currentPlayer: 'X',
   gameOver: false,
   lastWinCombo: null,
@@ -287,6 +322,7 @@ const dom = {
 
   landingSessionBar: document.getElementById('landing-session-bar'),
   landingSessionSummary: document.getElementById('landing-session-summary'),
+  landingLogBtn: document.getElementById('landing-log-btn'),
   landingResetScores: document.getElementById('landing-reset-scores'),
   skylineBlocks: document.getElementById('skyline-blocks'),
 
@@ -315,7 +351,9 @@ const dom = {
   cells: Array.from(document.querySelectorAll('.cell')),
   winLine: document.getElementById('win-line'),
   nextRoundBtn: document.getElementById('next-round-btn'),
+  replayRoundBtn: document.getElementById('replay-round-btn'),
   shareCardBtn: document.getElementById('share-card-btn'),
+  arenaLogBtn: document.getElementById('arena-log-btn'),
   switchModeBtn: document.getElementById('switch-mode-btn'),
   resetScoresBtn: document.getElementById('reset-scores-btn'),
   arenaAiBar: document.getElementById('arena-ai-bar'),
@@ -420,12 +458,42 @@ function updateBatteryMeter() {
   });
 }
 
+function savePrefs() {
+  try {
+    localStorage.setItem(
+      'tt3310_prefs',
+      JSON.stringify({ paletteIndex: state.paletteIndex, soundModeIndex: audio.modeIndex })
+    );
+  } catch (_) {}
+}
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem('tt3310_prefs');
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed.paletteIndex === 'number') {
+      state.paletteIndex = Math.abs(parsed.paletteIndex) % PALETTES.length;
+    }
+    if (typeof parsed.soundModeIndex === 'number') {
+      audio.modeIndex = Math.abs(parsed.soundModeIndex) % SOUND_MODES.length;
+    }
+  } catch (_) {}
+}
+
+function syncSoundButton() {
+  const mode = SOUND_MODES[audio.modeIndex];
+  dom.soundState.textContent = mode.label;
+  dom.soundToggle.setAttribute('aria-pressed', String(audio.enabled));
+}
+
 function applyPalette(index) {
   state.paletteIndex = index % PALETTES.length;
   const pal = PALETTES[state.paletteIndex];
   PALETTES.forEach(p => dom.body.classList.remove(`palette-${p.id}`));
   dom.body.classList.add(`palette-${pal.id}`);
   dom.backlightState.textContent = pal.label;
+  savePrefs();
 }
 
 function setQuip(text) {
@@ -824,9 +892,22 @@ function handleBlitzTimeout() {
 /* --------------------------------------------------------------------------
    Navigation & UI Sync
    -------------------------------------------------------------------------- */
-function showScreen(target) {
+function cancelReplay() {
+  state.replaying = false;
+  state.replayTimers.forEach(id => clearTimeout(id));
+  state.replayTimers = [];
+}
+
+function showScreen(target, { fromPopState = false } = {}) {
   cancelPendingAi();
+  cancelReplay();
   stopBlitzTimer();
+
+  if (target === 'landing' && !fromPopState && window.history.state && window.history.state.screen === 'game') {
+    window.history.back();
+    return;
+  }
+
   state.roundToken += 1;
   state.screen = target;
 
@@ -834,11 +915,17 @@ function showScreen(target) {
     if (state.mode === 'online') {
       teardownOnline(true);
     }
+    if (window.location.search.includes('room=')) {
+      window.history.replaceState({ screen: 'landing', modal: null }, '', window.location.pathname);
+    }
     setMascotMood('idle');
     dom.gameScreen.classList.remove('active-screen');
     dom.landingScreen.classList.add('active-screen');
     updateLandingSessionBar();
   } else {
+    if (!fromPopState) {
+      window.history.pushState({ screen: 'game', modal: null }, '', window.location.pathname + window.location.search);
+    }
     dom.landingScreen.classList.remove('active-screen');
     dom.gameScreen.classList.add('active-screen');
   }
@@ -883,6 +970,8 @@ function updateLandingSessionBar() {
   dom.landingSessionBar.classList.remove('hidden');
   dom.landingSessionSummary.textContent =
     `${sessionStats.totalRounds} ${roundLabel} | 1V1 (${pvp.p1}-${pvp.p2}-${pvp.draws}) | AI (${aiTotal.w}-${aiTotal.l}-${aiTotal.d}) | ONL (${onl.p1}-${onl.p2}-${onl.draws})`;
+  dom.landingLogBtn.textContent = `LOG (${sessionStats.history.length})`;
+  dom.arenaLogBtn.textContent = `LOG (${sessionStats.history.length})`;
 }
 
 function updateScoreboardUI(bumpedBox = null) {
@@ -927,6 +1016,8 @@ function updateScoreboardUI(bumpedBox = null) {
   dom.streakBadge.classList.toggle('hot-streak', sessionStats.currentStreak >= 2);
   dom.bestStreakLabel.textContent = `BEST STREAK: ${sessionStats.bestStreak}`;
   dom.modeRecordDetail.textContent = `TOTAL SESSION ROUNDS: ${sessionStats.totalRounds} (KEPT UNTIL REFRESH)`;
+  dom.arenaLogBtn.textContent = `LOG (${sessionStats.history.length})`;
+  dom.landingLogBtn.textContent = `LOG (${sessionStats.history.length})`;
 
   updateBatteryMeter();
 
@@ -1019,30 +1110,44 @@ function updateTurnStatus(wasTimeout = false) {
    -------------------------------------------------------------------------- */
 function startMatch(mode) {
   state.mode = mode;
+  state.roundStarter = 'X';
+  state.lastRoundMoves = [];
+  state.lastRoundResult = null;
+  dom.replayRoundBtn.classList.add('hidden');
   showScreen('game');
-  startNewRound(false);
+  startNewRound(false, true);
   audio.playBoot();
   setQuip(
     mode === 'ai'
       ? `► BATTLE START: ${state.aiLevel.toUpperCase()} CPU`
-      : '► KEYS 1-9 PLACE MARKS • R = NEW ROUND'
+      : '► KEYS 1-9 OR ARROWS • R = NEW ROUND'
   );
 }
 
 function startNewRound(playSound = true, fromNetwork = false) {
+  const bucket = getActiveBucket();
+  if (playSound) {
+    state.roundStarter = state.roundStarter === 'X' ? 'O' : 'X';
+  } else if (bucket.rounds === 0) {
+    state.roundStarter = 'X';
+  }
+
   if (state.mode === 'online' && !fromNetwork) {
     sendOnlinePayload({ type: 'new_round' });
   }
 
   cancelPendingAi();
+  cancelReplay();
   stopBlitzTimer();
   state.roundToken += 1;
   state.board = Array(9).fill('');
   state.moveQueues = { X: [], O: [] };
-  state.currentPlayer = 'X';
+  state.currentMoves = [];
+  state.currentPlayer = state.roundStarter;
   state.gameOver = false;
   state.lastWinCombo = null;
   state.lastResultHeadline = '';
+  dom.replayRoundBtn.classList.toggle('hidden', state.lastRoundMoves.length === 0);
 
   dom.boardFrame.classList.remove('shake');
   dom.winLine.classList.remove('draw-win');
@@ -1059,6 +1164,9 @@ function startNewRound(playSound = true, fromNetwork = false) {
   setMascotMood('idle');
   updateScoreboardUI();
   updateTurnStatus();
+  if (playSound && state.roundStarter === 'O') {
+    setQuip('► FAIR SWAP: O OPENS THIS ROUND!');
+  }
 
   if (playSound) audio.playReset();
 
@@ -1108,6 +1216,7 @@ function applyMove(index, mark, wasTimeout = false, fromNetwork = false) {
   cell.classList.add('occupied', 'locked');
   cell.dataset.preview = '';
   cell.querySelector('.glyph-slot').innerHTML = createPixelGlyphSVG(mark);
+  state.currentMoves.push({ index, mark });
   audio.playMove(mark);
 
   const winCombo = findWinCombo(state.board, mark);
@@ -1223,6 +1332,10 @@ function handleWin(winnerMark, winCombo) {
   }
 
   dom.cells.forEach(c => c.classList.add('locked'));
+  state.lastRoundMoves = [...state.currentMoves];
+  state.lastRoundResult = { headline: state.lastResultHeadline, winCombo };
+  dom.replayRoundBtn.classList.remove('hidden');
+  recordMatchHistory(state.lastResultHeadline, state.currentMoves.length);
   updateScoreboardUI(bumpedBox);
 }
 
@@ -1245,7 +1358,85 @@ function handleDraw() {
   setStatus(state.lastResultHeadline);
   if (state.mode === 'ai') setQuip(pickQuip(AI_QUIPS.draw));
   audio.playDraw();
+  state.lastRoundMoves = [...state.currentMoves];
+  state.lastRoundResult = { headline: state.lastResultHeadline, winCombo: null };
+  dom.replayRoundBtn.classList.remove('hidden');
+  recordMatchHistory('DRAW GAME', state.currentMoves.length);
   updateScoreboardUI(document.querySelector('.score-draw'));
+}
+
+function recordMatchHistory(outcome, moveCount) {
+  const modeTag =
+    state.mode === 'ai'
+      ? `VS AI ${state.aiLevel.toUpperCase()}`
+      : state.mode === 'online'
+        ? `ONLINE (${online.roomCode})`
+        : '1V1 LOCAL';
+  const ruleTag = state.rule === 'infinite' ? '∞ 3-MARK' : 'CLASSIC';
+  sessionStats.history.unshift({
+    round: sessionStats.totalRounds,
+    mode: modeTag,
+    rule: state.blitzEnabled ? `${ruleTag} • 5S` : ruleTag,
+    outcome,
+    moves: moveCount
+  });
+  if (sessionStats.history.length > 30) {
+    sessionStats.history.length = 30;
+  }
+}
+
+function replayLastRound() {
+  if (!state.gameOver || state.replaying || state.lastRoundMoves.length === 0) return;
+  cancelReplay();
+  state.replaying = true;
+  const token = state.roundToken;
+
+  const simBoard = Array(9).fill('');
+  const simQueues = { X: [], O: [] };
+
+  dom.winLine.classList.remove('draw-win');
+  dom.cells.forEach(cell => {
+    cell.classList.remove('occupied', 'win-cell', 'expiring-mark');
+    cell.querySelector('.glyph-slot').innerHTML = '';
+  });
+  setStatus('▶ REPLAYING ROUND...');
+  setQuip('► WATCHING INSTANT REPLAY...');
+
+  state.lastRoundMoves.forEach((step, idx) => {
+    const tid = setTimeout(() => {
+      if (token !== state.roundToken || !state.replaying) return;
+      const removed = applyMoveOnData(simBoard, simQueues, step.index, step.mark, state.rule);
+      if (removed !== null) {
+        dom.cells[removed].classList.remove('occupied');
+        dom.cells[removed].querySelector('.glyph-slot').innerHTML = '';
+        audio.playVanish();
+      }
+      dom.cells[step.index].classList.add('occupied');
+      dom.cells[step.index].querySelector('.glyph-slot').innerHTML = createPixelGlyphSVG(step.mark);
+      audio.playMove(step.mark);
+
+      if (idx === state.lastRoundMoves.length - 1) {
+        const endTid = setTimeout(() => {
+          if (token !== state.roundToken || !state.replaying) return;
+          state.replaying = false;
+          if (state.lastRoundResult?.winCombo) {
+            const wc = state.lastRoundResult.winCombo;
+            wc.cells.forEach(i => dom.cells[i].classList.add('win-cell'));
+            const [x1, y1, x2, y2] = wc.line;
+            dom.winLine.setAttribute('x1', String(x1));
+            dom.winLine.setAttribute('y1', String(y1));
+            dom.winLine.setAttribute('x2', String(x2));
+            dom.winLine.setAttribute('y2', String(y2));
+            dom.winLine.classList.add('draw-win');
+          }
+          setStatus(state.lastRoundResult?.headline || 'REPLAY COMPLETE');
+          setQuip('► REPLAY COMPLETE!');
+        }, 280);
+        state.replayTimers.push(endTid);
+      }
+    }, idx * 360);
+    state.replayTimers.push(tid);
+  });
 }
 
 function handleHumanCellClick(index) {
@@ -1562,10 +1753,20 @@ function renderShareCard() {
   dom.shareCaptionPreview.textContent = buildShareCaption();
 }
 
+function closeModals({ fromPopState = false } = {}) {
+  if (!fromPopState && window.history.state && window.history.state.modal) {
+    window.history.back();
+    return;
+  }
+  dom.shareModal.classList.add('hidden');
+  dom.infoModal.classList.add('hidden');
+}
+
 function openShareModal() {
   audio.playClick();
   renderShareCard();
   dom.shareModal.classList.remove('hidden');
+  window.history.pushState({ screen: state.screen, modal: 'share' }, '', window.location.href);
 }
 
 function openInfoModal(key) {
@@ -1574,6 +1775,29 @@ function openInfoModal(key) {
   dom.infoModalTitle.textContent = titles[key] || 'INFO';
   dom.infoModalBody.innerHTML = INFO_CONTENT[key] || '';
   dom.infoModal.classList.remove('hidden');
+  window.history.pushState({ screen: state.screen, modal: 'info' }, '', window.location.href);
+}
+
+function openLogModal() {
+  audio.playClick();
+  dom.infoModalTitle.textContent = `SESSION LOG (${sessionStats.history.length})`;
+  if (sessionStats.history.length === 0) {
+    dom.infoModalBody.innerHTML = '<p>NO ROUNDS COMPLETED YET IN THIS SESSION.</p>';
+  } else {
+    const rows = sessionStats.history
+      .map(
+        item => `
+          <div class="log-item">
+            <span>#R${item.round} • ${item.mode} • ${item.rule}</span>
+            <strong>${item.outcome} (${item.moves}M)</strong>
+          </div>
+        `
+      )
+      .join('');
+    dom.infoModalBody.innerHTML = `<div class="log-list">${rows}</div>`;
+  }
+  dom.infoModal.classList.remove('hidden');
+  window.history.pushState({ screen: state.screen, modal: 'log' }, '', window.location.href);
 }
 
 /* --------------------------------------------------------------------------
@@ -1621,9 +1845,9 @@ function bindEvents() {
   });
 
   dom.soundToggle.addEventListener('click', () => {
-    audio.enabled = !audio.enabled;
-    dom.soundState.textContent = audio.enabled ? 'ON' : 'OFF';
-    dom.soundToggle.setAttribute('aria-pressed', String(audio.enabled));
+    audio.modeIndex = (audio.modeIndex + 1) % SOUND_MODES.length;
+    syncSoundButton();
+    savePrefs();
     if (audio.enabled) audio.playClick();
   });
 
@@ -1724,6 +1948,7 @@ function bindEvents() {
     if (e.key === 'Enter') joinOnlineRoom(dom.joinCodeInput.value);
   });
 
+  dom.landingLogBtn.addEventListener('click', openLogModal);
   dom.landingResetScores.addEventListener('click', resetAllSessionScores);
 
   // Arena Controls
@@ -1737,7 +1962,13 @@ function bindEvents() {
     startNewRound(true, false);
   });
 
+  dom.replayRoundBtn.addEventListener('click', () => {
+    audio.playClick();
+    replayLastRound();
+  });
+
   dom.shareCardBtn.addEventListener('click', openShareModal);
+  dom.arenaLogBtn.addEventListener('click', openLogModal);
 
   dom.switchModeBtn.addEventListener('click', () => {
     audio.playClick();
@@ -1768,7 +1999,7 @@ function bindEvents() {
   // Share Card Modal
   dom.closeShareModal.addEventListener('click', () => {
     audio.playClick();
-    dom.shareModal.classList.add('hidden');
+    closeModals();
   });
 
   dom.downloadCardBtn.addEventListener('click', () => {
@@ -1793,16 +2024,51 @@ function bindEvents() {
 
   const closeInfo = () => {
     audio.playClick();
-    dom.infoModal.classList.add('hidden');
+    closeModals();
   };
   dom.closeInfoModal.addEventListener('click', closeInfo);
   dom.okInfoModal.addEventListener('click', closeInfo);
 
-  // Keyboard Shortcuts
+  // Backdrop click closes modals
+  [dom.shareModal, dom.infoModal].forEach(modal => {
+    modal.addEventListener('click', e => {
+      if (e.target === modal) {
+        audio.playClick();
+        closeModals();
+      }
+    });
+  });
+
+  // Browser Back / Forward Navigation (Chrome Back returns to Landing instead of leaving!)
+  window.addEventListener('popstate', e => {
+    const nextState = e.state || { screen: 'landing', modal: null };
+
+    if (!nextState.modal) {
+      closeModals({ fromPopState: true });
+    }
+
+    if (nextState.screen === 'landing' && state.screen === 'game') {
+      showScreen('landing', { fromPopState: true });
+    } else if (nextState.screen === 'game' && state.screen === 'landing') {
+      if (state.mode === 'online') {
+        window.history.replaceState({ screen: 'landing', modal: null }, '', window.location.pathname);
+        return;
+      }
+      showScreen('game', { fromPopState: true });
+    }
+  });
+
+  // Keyboard Shortcuts (1-9, Arrows, R = New Round, M = Menu, Esc = Close)
   window.addEventListener('keydown', e => {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+      return;
+    }
     if (e.key === 'Escape') {
-      dom.shareModal.classList.add('hidden');
-      dom.infoModal.classList.add('hidden');
+      if (!dom.shareModal.classList.contains('hidden') || !dom.infoModal.classList.contains('hidden')) {
+        closeModals();
+      } else if (state.screen === 'landing') {
+        toggleDrawers(null);
+      }
       return;
     }
     if (state.screen !== 'game') return;
@@ -1810,6 +2076,19 @@ function bindEvents() {
       handleHumanCellClick(Number(e.key) - 1);
     } else if (e.key === 'r' || e.key === 'R') {
       startNewRound(true, false);
+    } else if (e.key === 'm' || e.key === 'M') {
+      audio.playClick();
+      showScreen('landing');
+    } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      const focused = document.activeElement;
+      const currentIdx = focused && focused.classList.contains('cell') ? Number(focused.dataset.index) : 4;
+      let nextIdx = currentIdx;
+      if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % 9;
+      else if (e.key === 'ArrowLeft') nextIdx = (currentIdx + 8) % 9;
+      else if (e.key === 'ArrowDown') nextIdx = (currentIdx + 3) % 9;
+      else if (e.key === 'ArrowUp') nextIdx = (currentIdx + 6) % 9;
+      e.preventDefault();
+      dom.cells[nextIdx].focus();
     }
   });
 }
@@ -1818,9 +2097,12 @@ function bindEvents() {
    Boot
    -------------------------------------------------------------------------- */
 const urlRoom = new URLSearchParams(window.location.search).get('room');
+window.history.replaceState({ screen: 'landing', modal: null }, '', window.location.href);
+loadPrefs();
 initBootSplash(Boolean(urlRoom));
 buildSkyline();
-applyPalette(0);
+applyPalette(state.paletteIndex);
+syncSoundButton();
 setMascotMood('idle');
 updateBatteryMeter();
 syncModifierButtons();

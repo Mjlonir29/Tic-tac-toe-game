@@ -108,8 +108,8 @@
       </div>
 
       <div class="hud-right">
-        <button id="sound-toggle" class="hud-btn" type="button" aria-pressed="true" title="Toggle 8-bit Sound Effects">
-          SFX: <span id="sound-state">ON</span>
+        <button id="sound-toggle" class="hud-btn" type="button" aria-pressed="true" title="Cycle 8-bit Sound Mode (3310 / CHIPS / OFF)">
+          SFX: <span id="sound-state">3310</span>
         </button>
         <button id="backlight-toggle" class="hud-btn" type="button" title="Cycle LCD Palette (Lime / Night / Amber / Mono)">
           <span id="backlight-state">LIME</span>
@@ -304,7 +304,10 @@
             <div id="landing-session-bar" class="landing-session-bar hidden">
               <span class="session-pill">SESSION LIVE</span>
               <span id="landing-session-summary">0 ROUNDS PLAYED</span>
-              <button id="landing-reset-scores" class="mini-pixel-btn" type="button">CLR SCORES</button>
+              <div class="session-bar-actions">
+                <button id="landing-log-btn" class="mini-pixel-btn" type="button">LOG (0)</button>
+                <button id="landing-reset-scores" class="mini-pixel-btn" type="button">CLR SCORES</button>
+              </div>
             </div>
           </div>
         </div>
@@ -409,8 +412,14 @@
             <button id="next-round-btn" class="pixel-action-btn" type="button">
               ↻ NEW ROUND
             </button>
+            <button id="replay-round-btn" class="pixel-secondary-btn hidden" type="button" title="Replay last finished round">
+              ▶ REPLAY
+            </button>
             <button id="share-card-btn" class="pixel-secondary-btn" type="button">
-              ★ SHARE CARD
+              ★ SHARE
+            </button>
+            <button id="arena-log-btn" class="pixel-secondary-btn" type="button">
+              LOG (0)
             </button>
             <button id="switch-mode-btn" class="pixel-secondary-btn" type="button">
               ◀ MENU
