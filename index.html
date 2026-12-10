@@ -105,6 +105,9 @@
         <button id="menu-btn" class="hud-btn" type="button" title="Return to Main Menu">
           <span>MENU</span>
         </button>
+        <button id="badges-btn" class="hud-btn" type="button" title="View Session Badges">
+          ★ <span id="badges-count">0/6</span>
+        </button>
       </div>
 
       <div class="hud-right">
@@ -182,7 +185,7 @@
 
           <!-- Command Deck -->
           <div class="command-deck">
-            <!-- Match Modifiers: Rule Set & Blitz Timer -->
+            <!-- Match Modifiers: Rule Set, Cup Series, Blitz & 3-Letter Arcade Tags -->
             <div class="modifiers-bar">
               <div class="modifier-group" role="group" aria-label="Game Rule Mode">
                 <span class="mod-label">RULE:</span>
@@ -194,11 +197,25 @@
                 </button>
               </div>
 
+              <div class="modifier-group" role="group" aria-label="Tournament Cup Series">
+                <span class="mod-label">CUP:</span>
+                <button class="mod-btn active" type="button" data-cup="free" title="Free Play">FREE</button>
+                <button class="mod-btn" type="button" data-cup="bo3" title="Best of 3 (First to 2 wins)">BO3</button>
+                <button class="mod-btn" type="button" data-cup="bo5" title="Best of 5 (First to 3 wins)">BO5</button>
+              </div>
+
               <div class="modifier-group" role="group" aria-label="Blitz Turn Timer">
                 <span class="mod-label">BLITZ:</span>
                 <button id="blitz-toggle-btn" class="mod-btn" type="button" aria-pressed="false" title="5-second countdown per turn">
                   OFF
                 </button>
+              </div>
+
+              <div class="modifier-group tags-group" role="group" aria-label="3-Letter Arcade Initials">
+                <label class="mod-label" for="tag-p1-input">P1:</label>
+                <input id="tag-p1-input" class="pixel-tag-input" type="text" maxlength="3" value="PLR" aria-label="Player 1 3-letter tag">
+                <label class="mod-label" for="tag-p2-input">P2:</label>
+                <input id="tag-p2-input" class="pixel-tag-input" type="text" maxlength="3" value="P2" aria-label="Player 2 3-letter tag">
               </div>
             </div>
 
@@ -358,6 +375,19 @@
           <div class="session-subbar">
             <span id="mode-record-detail">SESSION TOTALS SAVED UNTIL REFRESH</span>
             <span id="best-streak-label">BEST STREAK: 0</span>
+          </div>
+
+          <!-- Tournament Cup Progress Bar (BO3 / BO5) -->
+          <div id="cup-tracker" class="cup-tracker hidden" aria-label="Tournament Cup Progress">
+            <div class="cup-side">
+              <span id="cup-p1-label">PLR</span>
+              <div id="cup-p1-pips" class="cup-pips"></div>
+            </div>
+            <div id="cup-title" class="cup-title">BO3 CUP • 1ST TO 2</div>
+            <div class="cup-side cup-side-right">
+              <div id="cup-p2-pips" class="cup-pips"></div>
+              <span id="cup-p2-label">CPU</span>
+            </div>
           </div>
 
           <!-- Status LCD Banner -->

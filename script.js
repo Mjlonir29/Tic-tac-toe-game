@@ -208,9 +208,30 @@ class RetroAudio {
     this.playTone(520, 0.05, 0, 'square', 0.05);
     this.playTone(740, 0.07, 0.05, 'square', 0.05);
   }
+
+  playBadge() {
+    const notes = [587.33, 739.99, 880, 1174.66];
+    notes.forEach((f, i) => this.playTone(f, 0.09, i * 0.07, 'square', 0.065));
+  }
+
+  playCupWin() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.51];
+    const times = [0, 0.08, 0.16, 0.24, 0.36, 0.44, 0.56];
+    const durs = [0.07, 0.07, 0.07, 0.1, 0.07, 0.1, 0.34];
+    notes.forEach((f, i) => this.playTone(f, durs[i], times[i], 'square', 0.085));
+  }
 }
 
 const audio = new RetroAudio();
+
+const SESSION_BADGES = [
+  { id: 'first_win', name: 'FIRST BLOOD', icon: '★', desc: 'Win your first round in any mode' },
+  { id: 'streak_3', name: 'STREAK X3', icon: '⚡', desc: 'Hit a 3-win streak in one session' },
+  { id: 'boss_slayer', name: 'BOSS SLAYER', icon: '♛', desc: 'Defeat Hard (Boss 3310) CPU' },
+  { id: 'three_mark', name: '3-MARK PRO', icon: '∞', desc: 'Win a round in Infinite 3-Mark mode' },
+  { id: 'blitz_ace', name: 'BLITZ ACE', icon: '⏱', desc: 'Win a round with 5s Blitz enabled' },
+  { id: 'cup_champ', name: 'CUP CHAMP', icon: '🏆', desc: 'Win a BO3 or BO5 Tournament Cup' }
+];
 
 /* --------------------------------------------------------------------------
    In-Memory Session Scoreboard (Persists Until Page Refresh)
@@ -231,6 +252,10 @@ function createInitialStats() {
     currentStreak: 0,
     bestStreak: 0,
     totalRounds: 0,
+    infiniteWins: 0,
+    blitzWins: 0,
+    cupWins: 0,
+    unlockedBadges: new Set(),
     history: []
   };
 }
@@ -244,6 +269,9 @@ const state = {
   screen: 'landing',     // 'landing' | 'game'
   mode: 'pvp',           // 'pvp' | 'ai' | 'online'
   rule: 'classic',       // 'classic' | 'infinite'
+  cupFormat: 'free',     // 'free' | 'bo3' | 'bo5'
+  cup: { p1Wins: 0, p2Wins: 0, target: 2, finished: false, champion: null },
+  tags: { p1: 'PLR', p2: 'P2' },
   blitzEnabled: false,
   paletteIndex: 0,
   aiLevel: 'medium',     // 'easy' | 'medium' | 'hard'
@@ -270,6 +298,7 @@ const state = {
 const online = {
   role: null,            // 'host' | 'guest'
   mySide: 'X',
+  oppTag: 'FRD',
   roomCode: '',
   connected: false,
   peer: null,
@@ -289,6 +318,8 @@ const dom = {
   landingScreen: document.getElementById('landing-screen'),
   gameScreen: document.getElementById('game-screen'),
   menuBtn: document.getElementById('menu-btn'),
+  badgesBtn: document.getElementById('badges-btn'),
+  badgesCount: document.getElementById('badges-count'),
   soundToggle: document.getElementById('sound-toggle'),
   soundState: document.getElementById('sound-state'),
   backlightToggle: document.getElementById('backlight-toggle'),
@@ -298,6 +329,9 @@ const dom = {
   batBars: Array.from(document.querySelectorAll('.bat-bar')),
 
   ruleBtns: document.querySelectorAll('[data-rule]'),
+  cupBtns: document.querySelectorAll('[data-cup]'),
+  tagP1Input: document.getElementById('tag-p1-input'),
+  tagP2Input: document.getElementById('tag-p2-input'),
   blitzToggleBtn: document.getElementById('blitz-toggle-btn'),
   mode1v1Btn: document.getElementById('mode-1v1-btn'),
   modeAiBtn: document.getElementById('mode-ai-btn'),
@@ -339,6 +373,12 @@ const dom = {
   scoreDraw: document.getElementById('score-draw'),
   modeRecordDetail: document.getElementById('mode-record-detail'),
   bestStreakLabel: document.getElementById('best-streak-label'),
+  cupTracker: document.getElementById('cup-tracker'),
+  cupP1Label: document.getElementById('cup-p1-label'),
+  cupP2Label: document.getElementById('cup-p2-label'),
+  cupP1Pips: document.getElementById('cup-p1-pips'),
+  cupP2Pips: document.getElementById('cup-p2-pips'),
+  cupTitle: document.getElementById('cup-title'),
   statusBanner: document.getElementById('status-banner'),
   statusText: document.getElementById('status-text'),
   arenaQuip: document.getElementById('arena-quip'),
@@ -458,11 +498,34 @@ function updateBatteryMeter() {
   });
 }
 
+function sanitizeTag(raw, fallback) {
+  const cleaned = String(raw || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 3);
+  return cleaned || fallback;
+}
+
+function getPlayerNames() {
+  const p1 = sanitizeTag(state.tags.p1, 'PLR');
+  if (state.mode === 'pvp') {
+    return { p1Name: p1, p2Name: sanitizeTag(state.tags.p2, 'P2') };
+  }
+  if (state.mode === 'online') {
+    return { p1Name: p1, p2Name: sanitizeTag(online.oppTag, 'FRD') };
+  }
+  return { p1Name: p1, p2Name: 'CPU' };
+}
+
 function savePrefs() {
   try {
     localStorage.setItem(
       'tt3310_prefs',
-      JSON.stringify({ paletteIndex: state.paletteIndex, soundModeIndex: audio.modeIndex })
+      JSON.stringify({
+        paletteIndex: state.paletteIndex,
+        soundModeIndex: audio.modeIndex,
+        tags: state.tags
+      })
     );
   } catch (_) {}
 }
@@ -478,7 +541,16 @@ function loadPrefs() {
     if (typeof parsed.soundModeIndex === 'number') {
       audio.modeIndex = Math.abs(parsed.soundModeIndex) % SOUND_MODES.length;
     }
+    if (parsed.tags && typeof parsed.tags === 'object') {
+      state.tags.p1 = sanitizeTag(parsed.tags.p1, 'PLR');
+      state.tags.p2 = sanitizeTag(parsed.tags.p2, 'P2');
+    }
   } catch (_) {}
+}
+
+function syncTagInputs() {
+  if (dom.tagP1Input) dom.tagP1Input.value = state.tags.p1;
+  if (dom.tagP2Input) dom.tagP2Input.value = state.tags.p2;
 }
 
 function syncSoundButton() {
@@ -635,12 +707,15 @@ function handleOnlineData(msg) {
   if (msg.type === 'hello' && online.role === 'host') {
     if (online.connected) return;
     online.connected = true;
+    online.oppTag = sanitizeTag(msg.tag, 'FRD');
     dom.onlineStatusBadge.textContent = 'FRIEND LINKED!';
     dom.hostWaitMsg.textContent = 'CONNECTED! LAUNCHING ARENA...';
     sendOnlinePayload({
       type: 'welcome',
       rule: state.rule,
-      blitzEnabled: state.blitzEnabled
+      cupFormat: state.cupFormat,
+      blitzEnabled: state.blitzEnabled,
+      tag: sanitizeTag(state.tags.p1, 'PLR')
     });
     launchOnlineArena();
     return;
@@ -649,7 +724,9 @@ function handleOnlineData(msg) {
   if (msg.type === 'welcome' && online.role === 'guest') {
     if (online.connected) return;
     online.connected = true;
+    online.oppTag = sanitizeTag(msg.tag, 'FRD');
     state.rule = msg.rule || 'classic';
+    state.cupFormat = msg.cupFormat || 'free';
     state.blitzEnabled = Boolean(msg.blitzEnabled);
     syncModifierButtons();
     dom.onlineStatusBadge.textContent = 'CONNECTED!';
@@ -727,7 +804,9 @@ function hostOnlineRoom() {
             sendOnlinePayload({
               type: 'welcome',
               rule: state.rule,
-              blitzEnabled: state.blitzEnabled
+              cupFormat: state.cupFormat,
+              blitzEnabled: state.blitzEnabled,
+              tag: sanitizeTag(state.tags.p1, 'PLR')
             });
             launchOnlineArena();
           }
@@ -761,7 +840,7 @@ function joinOnlineRoom(rawCode) {
   dom.joinStatusMsg.textContent = `CONNECTING TO ROOM ${code}...`;
 
   setupBroadcastBridge(code);
-  sendOnlinePayload({ type: 'hello' });
+  sendOnlinePayload({ type: 'hello', tag: sanitizeTag(state.tags.p1, 'PLR') });
 
   if (typeof window.Peer !== 'undefined') {
     try {
@@ -772,7 +851,7 @@ function joinOnlineRoom(rawCode) {
         const conn = peer.connect(`tt3310-${code}`, { reliable: true });
         online.conn = conn;
         conn.on('open', () => {
-          sendOnlinePayload({ type: 'hello' });
+          sendOnlinePayload({ type: 'hello', tag: sanitizeTag(state.tags.p1, 'PLR') });
         });
         conn.on('data', handleOnlineData);
         conn.on('close', () => handleOnlineData({ type: 'bye', sender: 'peer' }));
@@ -943,6 +1022,7 @@ function getAiSide() {
 
 function syncModifierButtons() {
   dom.ruleBtns.forEach(b => b.classList.toggle('active', b.dataset.rule === state.rule));
+  dom.cupBtns.forEach(b => b.classList.toggle('active', b.dataset.cup === state.cupFormat));
   dom.blitzToggleBtn.classList.toggle('active', state.blitzEnabled);
   dom.blitzToggleBtn.textContent = state.blitzEnabled ? '5S ON' : 'OFF';
   dom.blitzToggleBtn.setAttribute('aria-pressed', String(state.blitzEnabled));
@@ -974,25 +1054,65 @@ function updateLandingSessionBar() {
   dom.arenaLogBtn.textContent = `LOG (${sessionStats.history.length})`;
 }
 
+function renderCupPips(container, count, target) {
+  let html = '';
+  for (let i = 0; i < target; i++) {
+    html += `<span class="cup-pip${i < count ? ' filled' : ''}"></span>`;
+  }
+  container.innerHTML = html;
+}
+
+function updateCupUI() {
+  if (state.cupFormat === 'free') {
+    dom.cupTracker.classList.add('hidden');
+    dom.nextRoundBtn.textContent = '↻ NEW ROUND';
+    return;
+  }
+
+  const { p1Name, p2Name } = getPlayerNames();
+  const target = state.cupFormat === 'bo5' ? 3 : 2;
+  state.cup.target = target;
+
+  dom.cupTracker.classList.remove('hidden');
+  dom.cupTracker.classList.toggle('cup-won', state.cup.finished);
+  dom.cupP1Label.textContent = p1Name;
+  dom.cupP2Label.textContent = p2Name;
+  renderCupPips(dom.cupP1Pips, state.cup.p1Wins, target);
+  renderCupPips(dom.cupP2Pips, state.cup.p2Wins, target);
+
+  if (state.cup.finished && state.cup.champion) {
+    dom.cupTitle.textContent = `🏆 ${state.cup.champion} WINS ${state.cupFormat.toUpperCase()}!`;
+    dom.nextRoundBtn.textContent = '🏆 NEW CUP';
+  } else {
+    dom.cupTitle.textContent = `${state.cupFormat.toUpperCase()} CUP • 1ST TO ${target}`;
+    dom.nextRoundBtn.textContent = '↻ NEXT ROUND';
+  }
+}
+
+function updateBadgesHUD() {
+  dom.badgesCount.textContent = `${sessionStats.unlockedBadges.size}/${SESSION_BADGES.length}`;
+}
+
 function updateScoreboardUI(bumpedBox = null) {
   const bucket = getActiveBucket();
+  const { p1Name, p2Name } = getPlayerNames();
 
   dom.arenaAiBar.classList.add('hidden');
   dom.onlineReactBar.classList.add('hidden');
 
   if (state.mode === 'pvp') {
     dom.activeModeBadge.textContent = '1V1 LOCAL DUEL';
-    dom.labelP1.textContent = 'PLAYER X';
-    dom.labelP2.textContent = 'PLAYER O';
+    dom.labelP1.textContent = `${p1Name} (X)`;
+    dom.labelP2.textContent = `${p2Name} (O)`;
   } else if (state.mode === 'online') {
     dom.activeModeBadge.textContent = `ONLINE • ${online.roomCode}`;
-    dom.labelP1.textContent = `YOU (${online.mySide})`;
-    dom.labelP2.textContent = `FRIEND (${online.mySide === 'X' ? 'O' : 'X'})`;
+    dom.labelP1.textContent = `${p1Name} (${online.mySide})`;
+    dom.labelP2.textContent = `${p2Name} (${online.mySide === 'X' ? 'O' : 'X'})`;
     dom.onlineReactBar.classList.remove('hidden');
   } else {
     dom.activeModeBadge.textContent = `VS AI • ${state.aiLevel.toUpperCase()}`;
-    dom.labelP1.textContent = `YOU (${state.humanSide})`;
-    dom.labelP2.textContent = `CPU (${getAiSide()})`;
+    dom.labelP1.textContent = `${p1Name} (${state.humanSide})`;
+    dom.labelP2.textContent = `${p2Name} (${getAiSide()})`;
     dom.arenaAiBar.classList.remove('hidden');
     dom.miniLvlBtns.forEach(btn => {
       btn.classList.toggle('active', btn.dataset.level === state.aiLevel);
@@ -1019,6 +1139,8 @@ function updateScoreboardUI(bumpedBox = null) {
   dom.arenaLogBtn.textContent = `LOG (${sessionStats.history.length})`;
   dom.landingLogBtn.textContent = `LOG (${sessionStats.history.length})`;
 
+  updateCupUI();
+  updateBadgesHUD();
   updateBatteryMeter();
 
   if (bumpedBox) {
@@ -1072,20 +1194,22 @@ function refreshExpiringHighlight() {
 
 function updateTurnStatus(wasTimeout = false) {
   const timeoutPrefix = wasTimeout ? 'TIME OUT! ' : '';
+  const { p1Name, p2Name } = getPlayerNames();
 
   if (state.mode === 'pvp') {
-    setStatus(`${timeoutPrefix}PLAYER ${state.currentPlayer} TURN`);
+    const activeName = state.currentPlayer === 'X' ? p1Name : p2Name;
+    setStatus(`${timeoutPrefix}${activeName} (${state.currentPlayer}) TURN`);
     setMascotMood('idle');
   } else if (state.mode === 'online') {
     if (state.currentPlayer === online.mySide) {
-      setStatus(`${timeoutPrefix}YOUR TURN (${online.mySide})`);
+      setStatus(`${timeoutPrefix}${p1Name} TURN (${online.mySide})`);
       setMascotMood('idle');
     } else {
-      setStatus(`${timeoutPrefix}WAITING FOR FRIEND...`);
+      setStatus(`${timeoutPrefix}WAITING FOR ${p2Name}...`);
       setMascotMood('thinking');
     }
   } else if (state.currentPlayer === state.humanSide) {
-    setStatus(`${timeoutPrefix}YOUR TURN (${state.humanSide})`);
+    setStatus(`${timeoutPrefix}${p1Name} TURN (${state.humanSide})`);
     setMascotMood('idle');
   } else {
     setStatus(`${timeoutPrefix}CPU ${state.aiLevel.toUpperCase()} THINKING...`);
@@ -1108,11 +1232,17 @@ function updateTurnStatus(wasTimeout = false) {
 /* --------------------------------------------------------------------------
    Game Lifecycle & Infinite 3-Mark Simulation
    -------------------------------------------------------------------------- */
+function resetCupState() {
+  const target = state.cupFormat === 'bo5' ? 3 : 2;
+  state.cup = { p1Wins: 0, p2Wins: 0, target, finished: false, champion: null };
+}
+
 function startMatch(mode) {
   state.mode = mode;
   state.roundStarter = 'X';
   state.lastRoundMoves = [];
   state.lastRoundResult = null;
+  resetCupState();
   dom.replayRoundBtn.classList.add('hidden');
   showScreen('game');
   startNewRound(false, true);
@@ -1125,6 +1255,9 @@ function startMatch(mode) {
 }
 
 function startNewRound(playSound = true, fromNetwork = false) {
+  if (state.cup.finished) {
+    resetCupState();
+  }
   const bucket = getActiveBucket();
   if (playSound) {
     state.roundStarter = state.roundStarter === 'X' ? 'O' : 'X';
@@ -1267,10 +1400,15 @@ function handleWin(winnerMark, winCombo) {
   bucket.rounds += 1;
   sessionStats.totalRounds += 1;
 
+  const { p1Name, p2Name } = getPlayerNames();
   let bumpedBox = null;
+  let p1WonRound = false;
+  let roundWinnerLabel = p1Name;
 
   if (state.mode === 'pvp') {
-    if (winnerMark === 'X') {
+    p1WonRound = winnerMark === 'X';
+    roundWinnerLabel = p1WonRound ? p1Name : p2Name;
+    if (p1WonRound) {
       bucket.p1 += 1;
       bumpedBox = dom.boxP1;
     } else {
@@ -1280,13 +1418,15 @@ function handleWin(winnerMark, winCombo) {
     sessionStats.currentStreak += 1;
     sessionStats.bestStreak = Math.max(sessionStats.bestStreak, sessionStats.currentStreak);
     setMascotMood('win');
-    state.lastResultHeadline = `PLAYER ${winnerMark} WINS!`;
+    state.lastResultHeadline = `${roundWinnerLabel} (${winnerMark}) WINS!`;
     setStatus(`★ ${state.lastResultHeadline} ★`, true);
-    setQuip('► HIT "★ SHARE CARD" TO FLEX THIS WIN!');
+    setQuip('► HIT "★ SHARE" TO FLEX THIS WIN!');
     audio.playWin();
     spawnWinParticles();
   } else if (state.mode === 'online') {
     const iWon = winnerMark === online.mySide;
+    p1WonRound = iWon;
+    roundWinnerLabel = iWon ? p1Name : p2Name;
     if (winnerMark === 'X') bucket.p1 += 1;
     else bucket.p2 += 1;
     bumpedBox = iWon ? dom.boxP1 : dom.boxP2;
@@ -1295,26 +1435,28 @@ function handleWin(winnerMark, winCombo) {
       sessionStats.currentStreak += 1;
       sessionStats.bestStreak = Math.max(sessionStats.bestStreak, sessionStats.currentStreak);
       setMascotMood('win');
-      state.lastResultHeadline = 'YOU WON ONLINE 1V1!';
+      state.lastResultHeadline = `${p1Name} WON ONLINE!`;
       setStatus(`★ ${state.lastResultHeadline} ★`, true);
       audio.playWin();
       spawnWinParticles();
     } else {
       sessionStats.currentStreak = 0;
       setMascotMood('loss');
-      state.lastResultHeadline = 'FRIEND WON THIS ROUND!';
+      state.lastResultHeadline = `${p2Name} WON ROUND!`;
       setStatus(state.lastResultHeadline, true);
       audio.playLoss();
     }
   } else {
     const humanWon = winnerMark === state.humanSide;
+    p1WonRound = humanWon;
+    roundWinnerLabel = humanWon ? p1Name : 'CPU';
     if (humanWon) {
       bucket.p1 += 1;
       bumpedBox = dom.boxP1;
       sessionStats.currentStreak += 1;
       sessionStats.bestStreak = Math.max(sessionStats.bestStreak, sessionStats.currentStreak);
       setMascotMood('win');
-      state.lastResultHeadline = `YOU BEAT ${state.aiLevel.toUpperCase()} CPU!`;
+      state.lastResultHeadline = `${p1Name} BEAT ${state.aiLevel.toUpperCase()} CPU!`;
       setStatus(`★ ${state.lastResultHeadline} ★`, true);
       setQuip(pickQuip(AI_QUIPS.loss));
       audio.playWin();
@@ -1329,6 +1471,34 @@ function handleWin(winnerMark, winCombo) {
       setQuip(pickQuip(AI_QUIPS.win));
       audio.playLoss();
     }
+  }
+
+  let wonCup = false;
+  if (state.cupFormat !== 'free' && !state.cup.finished) {
+    if (p1WonRound) state.cup.p1Wins += 1;
+    else state.cup.p2Wins += 1;
+
+    if (state.cup.p1Wins >= state.cup.target || state.cup.p2Wins >= state.cup.target) {
+      state.cup.finished = true;
+      state.cup.champion = roundWinnerLabel;
+      wonCup = p1WonRound || state.mode === 'pvp';
+      if (wonCup) sessionStats.cupWins += 1;
+      state.lastResultHeadline = `🏆 ${roundWinnerLabel} WINS ${state.cupFormat.toUpperCase()} CUP!`;
+      setStatus(state.lastResultHeadline, true);
+      audio.playCupWin();
+      spawnWinParticles();
+    }
+  }
+
+  if (p1WonRound || state.mode === 'pvp') {
+    if (state.rule === 'infinite') sessionStats.infiniteWins += 1;
+    if (state.blitzEnabled) sessionStats.blitzWins += 1;
+  }
+
+  const newBadges = evaluateBadges({ p1Won: p1WonRound || state.mode === 'pvp', wonCup });
+  if (newBadges.length > 0) {
+    setQuip(`★ BADGE UNLOCKED: ${newBadges.map(b => b.name).join(' + ')}! ★`);
+    audio.playBadge();
   }
 
   dom.cells.forEach(c => c.classList.add('locked'));
@@ -1616,11 +1786,16 @@ function buildShareCaption() {
       : state.mode === 'online'
         ? 'ONLINE 1V1'
         : '1V1 DUEL';
+  const { p1Name, p2Name } = getPlayerNames();
+  const cupLabel = state.cupFormat !== 'free' ? ` • ${state.cupFormat.toUpperCase()}` : '';
   const ruleLabel = state.rule === 'infinite' ? '∞ 3-Mark' : 'Classic';
   const blitzLabel = state.blitzEnabled ? ' + 5s Blitz' : '';
-  const headline = state.lastResultHeadline || 'Playing TIC-TAC-3310!';
+  const headline = state.lastResultHeadline || `${p1Name} vs ${p2Name} on TIC-TAC-3310!`;
+  const isOnlineGuest = state.mode === 'online' && online.mySide === 'O';
+  const myScore = isOnlineGuest ? bucket.p2 : bucket.p1;
+  const oppScore = isOnlineGuest ? bucket.p1 : bucket.p2;
   const cleanUrl = window.location.origin + window.location.pathname;
-  return `${headline} [${modeLabel} | ${ruleLabel}${blitzLabel}] Score ${bucket.p1}-${bucket.draws}-${bucket.p2} | Streak: ${sessionStats.currentStreak} (Best: ${sessionStats.bestStreak}) — Play free: ${cleanUrl}`;
+  return `${headline} [${modeLabel} | ${ruleLabel}${blitzLabel}${cupLabel}] ${p1Name} ${myScore}-${bucket.draws}-${oppScore} ${p2Name} | Streak: ${sessionStats.currentStreak} | Badges: ${sessionStats.unlockedBadges.size}/${SESSION_BADGES.length} — Play free: ${cleanUrl}`;
 }
 
 function renderShareCard() {
@@ -1713,7 +1888,8 @@ function renderShareCard() {
   const rx = 284;
   ctx.fillStyle = pal.ink;
   ctx.font = 'bold 15px "Press Start 2P", monospace';
-  const headline = (state.lastResultHeadline || 'LIVE MATCH SNAPSHOT').slice(0, 22);
+  const { p1Name, p2Name } = getPlayerNames();
+  const headline = (state.lastResultHeadline || `${p1Name} VS ${p2Name}`).slice(0, 22);
   ctx.fillText(headline, rx, 102);
 
   ctx.fillRect(rx, 118, 326, 4);
@@ -1721,15 +1897,16 @@ function renderShareCard() {
   const bucket = getActiveBucket();
   const modeStr =
     state.mode === 'ai'
-      ? `MODE: VS AI (${state.aiLevel.toUpperCase()})`
+      ? `MODE: ${p1Name} VS CPU (${state.aiLevel.toUpperCase()})`
       : state.mode === 'online'
-        ? `MODE: ONLINE 1V1 (${online.roomCode})`
-        : 'MODE: 1V1 LOCAL';
-  const ruleStr = `RULE: ${state.rule === 'infinite' ? 'INFINITE 3-MARK' : 'CLASSIC'}${state.blitzEnabled ? ' + 5S' : ''}`;
+        ? `MODE: ${p1Name} VS ${p2Name} (${online.roomCode})`
+        : `MODE: ${p1Name} VS ${p2Name}`;
+  const cupStr = state.cupFormat !== 'free' ? ` • ${state.cupFormat.toUpperCase()}` : '';
+  const ruleStr = `RULE: ${state.rule === 'infinite' ? '3-MARK' : 'CLASSIC'}${state.blitzEnabled ? ' + 5S' : ''}${cupStr}`;
 
-  ctx.font = '12px "Press Start 2P", monospace';
-  ctx.fillText(modeStr, rx, 148);
-  ctx.fillText(ruleStr, rx, 174);
+  ctx.font = '11px "Press Start 2P", monospace';
+  ctx.fillText(modeStr.slice(0, 28), rx, 148);
+  ctx.fillText(ruleStr.slice(0, 28), rx, 174);
 
   const isOnlineGuest = state.mode === 'online' && online.mySide === 'O';
   const myScore = isOnlineGuest ? bucket.p2 : bucket.p1;
@@ -1737,11 +1914,11 @@ function renderShareCard() {
 
   ctx.fillRect(rx, 192, 326, 38);
   ctx.fillStyle = pal.bg;
-  ctx.fillText(`SCORE ${myScore}W - ${bucket.draws}D - ${oppScore}L`, rx + 12, 217);
+  ctx.fillText(`${p1Name} ${myScore}W - ${bucket.draws}D - ${oppScore}L ${p2Name}`, rx + 10, 217);
 
   ctx.fillStyle = pal.ink;
   ctx.fillText(`STREAK: ${sessionStats.currentStreak}   BEST: ${sessionStats.bestStreak}`, rx, 260);
-  ctx.fillText(`SESSION ROUNDS: ${sessionStats.totalRounds}`, rx, 286);
+  ctx.fillText(`ROUNDS: ${sessionStats.totalRounds}   BADGES: ${sessionStats.unlockedBadges.size}/${SESSION_BADGES.length}`, rx, 286);
 
   // Footer strip
   ctx.fillStyle = pal.ink;
@@ -1778,6 +1955,46 @@ function openInfoModal(key) {
   window.history.pushState({ screen: state.screen, modal: 'info' }, '', window.location.href);
 }
 
+function evaluateBadges({ p1Won, wonCup }) {
+  const unlockedNow = [];
+  const tryUnlock = (id, condition) => {
+    if (condition && !sessionStats.unlockedBadges.has(id)) {
+      sessionStats.unlockedBadges.add(id);
+      const meta = SESSION_BADGES.find(b => b.id === id);
+      if (meta) unlockedNow.push(meta);
+    }
+  };
+
+  tryUnlock('first_win', p1Won);
+  tryUnlock('streak_3', sessionStats.bestStreak >= 3);
+  tryUnlock('boss_slayer', sessionStats.ai.hard.p1 >= 1);
+  tryUnlock('three_mark', sessionStats.infiniteWins >= 1);
+  tryUnlock('blitz_ace', sessionStats.blitzWins >= 1);
+  tryUnlock('cup_champ', wonCup || sessionStats.cupWins >= 1);
+
+  return unlockedNow;
+}
+
+function openBadgesModal() {
+  audio.playClick();
+  dom.infoModalTitle.textContent = `SESSION BADGES (${sessionStats.unlockedBadges.size}/${SESSION_BADGES.length})`;
+  const cards = SESSION_BADGES.map(b => {
+    const unlocked = sessionStats.unlockedBadges.has(b.id);
+    return `
+      <div class="badge-card${unlocked ? ' unlocked' : ''}">
+        <div class="badge-head">
+          <span>${b.icon} ${b.name}</span>
+          <span>${unlocked ? 'UNLOCKED' : 'LOCKED'}</span>
+        </div>
+        <div class="badge-desc">${b.desc}</div>
+      </div>
+    `;
+  }).join('');
+  dom.infoModalBody.innerHTML = `<div class="badges-grid">${cards}</div>`;
+  dom.infoModal.classList.remove('hidden');
+  window.history.pushState({ screen: state.screen, modal: 'badges' }, '', window.location.href);
+}
+
 function openLogModal() {
   audio.playClick();
   dom.infoModalTitle.textContent = `SESSION LOG (${sessionStats.history.length})`;
@@ -1805,8 +2022,10 @@ function openLogModal() {
    -------------------------------------------------------------------------- */
 function resetAllSessionScores() {
   sessionStats = createInitialStats();
+  resetCupState();
   audio.playReset();
   updateLandingSessionBar();
+  updateBadgesHUD();
   updateBatteryMeter();
   if (state.screen === 'game') {
     updateScoreboardUI();
@@ -1844,6 +2063,8 @@ function bindEvents() {
     }
   });
 
+  dom.badgesBtn.addEventListener('click', openBadgesModal);
+
   dom.soundToggle.addEventListener('click', () => {
     audio.modeIndex = (audio.modeIndex + 1) % SOUND_MODES.length;
     syncSoundButton();
@@ -1863,6 +2084,40 @@ function bindEvents() {
       state.rule = btn.dataset.rule;
       syncModifierButtons();
     });
+  });
+
+  dom.cupBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      audio.playClick();
+      state.cupFormat = btn.dataset.cup;
+      syncModifierButtons();
+    });
+  });
+
+  dom.tagP1Input.addEventListener('input', () => {
+    const clean = dom.tagP1Input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+    dom.tagP1Input.value = clean;
+    state.tags.p1 = clean || 'PLR';
+    savePrefs();
+  });
+
+  dom.tagP2Input.addEventListener('input', () => {
+    const clean = dom.tagP2Input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+    dom.tagP2Input.value = clean;
+    state.tags.p2 = clean || 'P2';
+    savePrefs();
+  });
+
+  dom.tagP1Input.addEventListener('blur', () => {
+    state.tags.p1 = sanitizeTag(dom.tagP1Input.value, 'PLR');
+    dom.tagP1Input.value = state.tags.p1;
+    savePrefs();
+  });
+
+  dom.tagP2Input.addEventListener('blur', () => {
+    state.tags.p2 = sanitizeTag(dom.tagP2Input.value, 'P2');
+    dom.tagP2Input.value = state.tags.p2;
+    savePrefs();
   });
 
   dom.blitzToggleBtn.addEventListener('click', () => {
@@ -2103,7 +2358,9 @@ initBootSplash(Boolean(urlRoom));
 buildSkyline();
 applyPalette(state.paletteIndex);
 syncSoundButton();
+syncTagInputs();
 setMascotMood('idle');
+updateBadgesHUD();
 updateBatteryMeter();
 syncModifierButtons();
 bindEvents();

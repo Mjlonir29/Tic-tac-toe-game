@@ -141,6 +141,7 @@ body {
 }
 
 .hud-left,
+.hud-center,
 .hud-right {
   display: flex;
   align-items: center;
@@ -1342,6 +1343,111 @@ body {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+/* 3-Letter Arcade Tag Inputs */
+.pixel-tag-input {
+  width: 54px;
+  font-family: var(--font-pixel);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--lcd-ink);
+  background: var(--lcd-bg);
+  border: 3px solid var(--lcd-ink);
+  padding: 5px 4px;
+}
+
+.pixel-tag-input:focus {
+  outline: none;
+  background: var(--lcd-inverted-bg);
+  color: var(--lcd-inverted-ink);
+}
+
+/* Tournament Cup Tracker */
+.cup-tracker {
+  width: 100%;
+  border: 3px solid var(--lcd-ink);
+  background: var(--lcd-bg-dim);
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.56rem;
+}
+
+.cup-tracker.cup-won {
+  background: var(--lcd-inverted-bg);
+  color: var(--lcd-inverted-ink);
+}
+
+.cup-side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cup-pips {
+  display: flex;
+  gap: 4px;
+}
+
+.cup-pip {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  background: transparent;
+}
+
+.cup-pip.filled {
+  background: currentColor;
+}
+
+.cup-title {
+  text-align: center;
+  font-family: var(--font-lcd);
+  font-size: 1.15rem;
+}
+
+/* Session Badges Grid */
+.badges-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.badge-card {
+  border: 3px solid var(--lcd-ink);
+  background: var(--lcd-bg-dim);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  opacity: 0.55;
+}
+
+.badge-card.unlocked {
+  opacity: 1;
+  background: var(--lcd-inverted-bg);
+  color: var(--lcd-inverted-ink);
+  box-shadow: 3px 3px 0 var(--lcd-ghost);
+}
+
+.badge-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-pixel);
+  font-size: 0.56rem;
+}
+
+.badge-desc {
+  font-family: var(--font-lcd);
+  font-size: 1.15rem;
+  line-height: 1.1;
 }
 
 .modal-actions {
