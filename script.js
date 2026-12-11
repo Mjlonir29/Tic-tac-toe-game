@@ -220,6 +220,30 @@ class RetroAudio {
     const durs = [0.07, 0.07, 0.07, 0.1, 0.07, 0.1, 0.34];
     notes.forEach((f, i) => this.playTone(f, durs[i], times[i], 'square', 0.085));
   }
+
+  playDTMF(key) {
+    const DTMF = {
+      '1': [697, 1209],
+      '2': [697, 1336],
+      '3': [697, 1477],
+      '4': [770, 1209],
+      '5': [770, 1336],
+      '6': [770, 1477],
+      '7': [852, 1209],
+      '8': [852, 1336],
+      '9': [852, 1477],
+      '*': [941, 1209],
+      '0': [941, 1336],
+      '#': [941, 1477]
+    };
+    const pair = DTMF[key];
+    if (!pair) {
+      this.playClick();
+      return;
+    }
+    this.playTone(pair[0], 0.11, 0, 'sine', 0.055);
+    this.playTone(pair[1], 0.11, 0, 'sine', 0.055);
+  }
 }
 
 const audio = new RetroAudio();
@@ -273,6 +297,7 @@ const state = {
   cup: { p1Wins: 0, p2Wins: 0, target: 2, finished: false, champion: null },
   tags: { p1: 'PLR', p2: 'P2' },
   blitzEnabled: false,
+  shellEnabled: false,
   paletteIndex: 0,
   aiLevel: 'medium',     // 'easy' | 'medium' | 'hard'
   humanSide: 'X',        // 'X' | 'O'
@@ -320,6 +345,9 @@ const dom = {
   menuBtn: document.getElementById('menu-btn'),
   badgesBtn: document.getElementById('badges-btn'),
   badgesCount: document.getElementById('badges-count'),
+  shellToggle: document.getElementById('shell-toggle'),
+  shellState: document.getElementById('shell-state'),
+  nokiaKeys: document.querySelectorAll('.nokia-key'),
   soundToggle: document.getElementById('sound-toggle'),
   soundState: document.getElementById('sound-state'),
   backlightToggle: document.getElementById('backlight-toggle'),
@@ -524,6 +552,7 @@ function savePrefs() {
       JSON.stringify({
         paletteIndex: state.paletteIndex,
         soundModeIndex: audio.modeIndex,
+        shellEnabled: state.shellEnabled,
         tags: state.tags
       })
     );
@@ -541,11 +570,115 @@ function loadPrefs() {
     if (typeof parsed.soundModeIndex === 'number') {
       audio.modeIndex = Math.abs(parsed.soundModeIndex) % SOUND_MODES.length;
     }
+    if (typeof parsed.shellEnabled === 'boolean') {
+      state.shellEnabled = parsed.shellEnabled;
+    }
     if (parsed.tags && typeof parsed.tags === 'object') {
       state.tags.p1 = sanitizeTag(parsed.tags.p1, 'PLR');
       state.tags.p2 = sanitizeTag(parsed.tags.p2, 'P2');
     }
   } catch (_) {}
+}
+
+function applyPhoneShell(enabled) {
+  state.shellEnabled = Boolean(enabled);
+  dom.body.classList.toggle('phone-shell-on', state.shellEnabled);
+  dom.shellState.textContent = state.shellEnabled ? 'ON' : 'OFF';
+  dom.shellToggle.setAttribute('aria-pressed', String(state.shellEnabled));
+  savePrefs();
+}
+
+function flashKeypadButton(padKey) {
+  const btn = document.querySelector(`.nokia-key[data-pad="${CSS.escape(padKey)}"]`);
+  if (!btn) return;
+  btn.classList.add('key-pressed');
+  setTimeout(() => btn.classList.remove('key-pressed'), 130);
+}
+
+function handleKeypadPress(padKey) {
+  flashKeypadButton(padKey);
+
+  if (padKey >= '1' && padKey <= '9') {
+    audio.playDTMF(padKey);
+    if (state.screen === 'game') {
+      handleHumanCellClick(Number(padKey) - 1, true);
+    }
+    return;
+  }
+
+  if (padKey === '*') {
+    audio.playDTMF('*');
+    applyPalette(state.paletteIndex + 1);
+    return;
+  }
+
+  if (padKey === '0') {
+    audio.modeIndex = (audio.modeIndex + 1) % SOUND_MODES.length;
+    syncSoundButton();
+    savePrefs();
+    if (audio.enabled) audio.playDTMF('0');
+    return;
+  }
+
+  if (padKey === '#') {
+    audio.playDTMF('#');
+    if (state.screen === 'game') {
+      openShareModal();
+    } else {
+      state.blitzEnabled = !state.blitzEnabled;
+      syncModifierButtons();
+    }
+    return;
+  }
+
+  if (padKey === 'C') {
+    audio.playClick();
+    if (!dom.shareModal.classList.contains('hidden') || !dom.infoModal.classList.contains('hidden')) {
+      closeModals();
+    } else if (state.screen === 'game') {
+      startNewRound(true, false);
+    } else {
+      toggleDrawers(null);
+    }
+    return;
+  }
+
+  if (padKey === 'MENU') {
+    audio.playClick();
+    if (!dom.shareModal.classList.contains('hidden') || !dom.infoModal.classList.contains('hidden')) {
+      closeModals();
+    } else if (state.screen === 'game') {
+      showScreen('landing');
+    } else {
+      toggleDrawers(null);
+    }
+    return;
+  }
+
+  if (padKey === 'NAVI') {
+    audio.playClick();
+    if (state.screen === 'landing') {
+      if (!dom.aiConfigPanel.classList.contains('collapsed')) {
+        toggleDrawers(null);
+        startMatch('ai');
+      } else {
+        toggleDrawers(null);
+        startMatch('pvp');
+      }
+      return;
+    }
+
+    if (state.gameOver && state.lastRoundMoves.length > 0) {
+      replayLastRound();
+    } else {
+      const focused = document.activeElement;
+      if (focused && focused.classList.contains('cell')) {
+        handleHumanCellClick(Number(focused.dataset.index));
+      } else {
+        startNewRound(true, false);
+      }
+    }
+  }
 }
 
 function syncTagInputs() {
@@ -2065,6 +2198,17 @@ function bindEvents() {
 
   dom.badgesBtn.addEventListener('click', openBadgesModal);
 
+  dom.shellToggle.addEventListener('click', () => {
+    applyPhoneShell(!state.shellEnabled);
+    audio.playClick();
+  });
+
+  dom.nokiaKeys.forEach(btn => {
+    btn.addEventListener('click', () => {
+      handleKeypadPress(btn.dataset.pad);
+    });
+  });
+
   dom.soundToggle.addEventListener('click', () => {
     audio.modeIndex = (audio.modeIndex + 1) % SOUND_MODES.length;
     syncSoundButton();
@@ -2328,12 +2472,17 @@ function bindEvents() {
     }
     if (state.screen !== 'game') return;
     if (e.key >= '1' && e.key <= '9') {
+      if (state.shellEnabled) flashKeypadButton(e.key);
       handleHumanCellClick(Number(e.key) - 1);
     } else if (e.key === 'r' || e.key === 'R') {
+      if (state.shellEnabled) flashKeypadButton('C');
       startNewRound(true, false);
     } else if (e.key === 'm' || e.key === 'M') {
+      if (state.shellEnabled) flashKeypadButton('MENU');
       audio.playClick();
       showScreen('landing');
+    } else if (e.key === '*' || e.key === '0' || e.key === '#') {
+      handleKeypadPress(e.key);
     } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
       const focused = document.activeElement;
       const currentIdx = focused && focused.classList.contains('cell') ? Number(focused.dataset.index) : 4;
@@ -2357,6 +2506,7 @@ loadPrefs();
 initBootSplash(Boolean(urlRoom));
 buildSkyline();
 applyPalette(state.paletteIndex);
+applyPhoneShell(state.shellEnabled);
 syncSoundButton();
 syncTagInputs();
 setMascotMood('idle');

@@ -1462,6 +1462,249 @@ body {
 }
 
 /* ==========================================================================
+   Clickable Nokia 3310 Handset Shell (BODY: ON)
+   ========================================================================== */
+
+.nokia-device {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.nokia-bezel-top,
+.nokia-keypad {
+  display: none;
+}
+
+body.phone-shell-on {
+  background-color: #141923;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 16px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 10px;
+}
+
+body.phone-shell-on .nokia-device {
+  min-height: auto;
+  width: min(450px, 96vw);
+  padding: 18px 18px 24px;
+  border-radius: 52px 52px 72px 72px;
+  background: linear-gradient(165deg, #374863 0%, #243145 55%, #192231 100%);
+  border: 4px solid #0e131d;
+  box-shadow:
+    0 22px 48px rgba(0, 0, 0, 0.65),
+    inset 0 3px 6px rgba(255, 255, 255, 0.22),
+    inset 0 -8px 14px rgba(0, 0, 0, 0.45);
+  gap: 12px;
+}
+
+body.phone-shell-on .nokia-bezel-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.nokia-speaker-grille {
+  display: flex;
+  gap: 7px;
+  padding: 4px 14px;
+  background: #131924;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.nokia-speaker-grille span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #07090e;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.18);
+}
+
+.nokia-logo-plate {
+  font-family: var(--font-pixel);
+  font-size: 0.62rem;
+  letter-spacing: 3px;
+  color: #d6deea;
+  background: #192231;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 2px solid #596982;
+}
+
+body.phone-shell-on .app-shell {
+  min-height: 360px;
+  max-height: 430px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 8px solid #8a96a8;
+  border-radius: 16px;
+  background-color: var(--lcd-bg);
+  box-shadow:
+    inset 0 0 16px rgba(0, 0, 0, 0.25),
+    0 4px 0 #111722;
+}
+
+body.phone-shell-on .lcd-grid-overlay,
+body.phone-shell-on .lcd-vignette {
+  position: absolute;
+}
+
+body.phone-shell-on .hud-bar {
+  padding: 8px 8px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+body.phone-shell-on .hud-tag {
+  display: none;
+}
+
+body.phone-shell-on .hud-btn {
+  font-size: 0.48rem;
+  padding: 5px 6px;
+  border-width: 2px;
+  box-shadow: 2px 2px 0 var(--lcd-ink);
+}
+
+body.phone-shell-on .hero-stage {
+  padding: 12px 10px 8px;
+  gap: 10px;
+}
+
+body.phone-shell-on .hero-digits {
+  font-size: 1.55rem;
+}
+
+body.phone-shell-on .phone-emblem {
+  width: 44px;
+}
+
+body.phone-shell-on .hero-subtitle-bar {
+  font-size: 0.48rem;
+  padding: 6px 8px;
+}
+
+body.phone-shell-on .mode-grid-3,
+body.phone-shell-on .online-lobby-grid,
+body.phone-shell-on .level-grid {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+body.phone-shell-on .pixel-card-btn {
+  padding: 11px 12px;
+  gap: 6px;
+}
+
+body.phone-shell-on .card-title {
+  font-size: 0.82rem;
+}
+
+body.phone-shell-on .arena-layout {
+  padding: 10px 10px 14px;
+  gap: 8px;
+}
+
+body.phone-shell-on .board-frame {
+  width: min(230px, 66vw);
+  padding: 8px;
+  border-width: 4px;
+  box-shadow: 5px 5px 0 var(--lcd-ink);
+}
+
+body.phone-shell-on .score-value {
+  font-size: 1.1rem;
+}
+
+body.phone-shell-on .pixel-action-btn,
+body.phone-shell-on .pixel-secondary-btn {
+  font-size: 0.56rem;
+  padding: 8px 10px;
+}
+
+/* Physical Nokia Keypad */
+body.phone-shell-on .nokia-keypad {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 8px 4px;
+  background: rgba(12, 17, 26, 0.35);
+  border-radius: 26px 26px 52px 52px;
+  border: 2px solid rgba(255, 255, 255, 0.08);
+}
+
+.nokia-nav-row {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.nokia-num-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px 12px;
+}
+
+.nokia-key {
+  font-family: var(--font-pixel);
+  background: linear-gradient(180deg, #324056 0%, #202a3a 100%);
+  color: #e6edf7;
+  border: 2px solid #0e131c;
+  border-radius: 14px 14px 18px 18px;
+  padding: 8px 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  box-shadow:
+    0 4px 0 #0c1018,
+    inset 0 1px 2px rgba(255, 255, 255, 0.24);
+  transition: transform 0.06s ease, box-shadow 0.06s ease, filter 0.06s ease;
+  user-select: none;
+}
+
+.nokia-key:hover {
+  filter: brightness(1.12);
+}
+
+.nokia-key:active,
+.nokia-key.key-pressed {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #0c1018;
+}
+
+.nokia-navi-key {
+  background: linear-gradient(180deg, #dce3ee 0%, #98a4b7 100%);
+  color: #162030;
+  border-radius: 20px;
+}
+
+.nokia-fn-key {
+  background: linear-gradient(180deg, #aeb8c7 0%, #7d899b 100%);
+  color: #131c29;
+}
+
+.key-main {
+  font-size: 0.8rem;
+  line-height: 1;
+}
+
+.key-sub {
+  font-family: var(--font-lcd);
+  font-size: 0.9rem;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+/* ==========================================================================
    Responsive Tweaks
    ========================================================================== */
 

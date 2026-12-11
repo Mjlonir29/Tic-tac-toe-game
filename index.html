@@ -53,10 +53,6 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="palette-lime">
-  <!-- Subtle LCD pixel matrix & scanline overlay -->
-  <div class="lcd-grid-overlay" aria-hidden="true"></div>
-  <div class="lcd-vignette" aria-hidden="true"></div>
-
   <!-- Particle canvas for win bursts -->
   <div id="pixel-fx-layer" aria-hidden="true"></div>
 
@@ -72,7 +68,19 @@
     </div>
   </div>
 
-  <div class="app-shell">
+  <!-- Optional Clickable Nokia 3310 Handset Shell -->
+  <div id="nokia-device" class="nokia-device">
+    <div class="nokia-bezel-top" aria-hidden="true">
+      <div class="nokia-speaker-grille">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="nokia-logo-plate">NOKIA 3310</div>
+    </div>
+
+    <div class="app-shell">
+      <!-- Subtle LCD pixel matrix & scanline overlay -->
+      <div class="lcd-grid-overlay" aria-hidden="true"></div>
+      <div class="lcd-vignette" aria-hidden="true"></div>
     <!-- Nokia 3310 Style Top HUD -->
     <header class="hud-bar">
       <div class="hud-left">
@@ -111,6 +119,9 @@
       </div>
 
       <div class="hud-right">
+        <button id="shell-toggle" class="hud-btn" type="button" aria-pressed="false" title="Toggle Clickable Nokia 3310 Phone Shell">
+          3310: <span id="shell-state">OFF</span>
+        </button>
         <button id="sound-toggle" class="hud-btn" type="button" aria-pressed="true" title="Cycle 8-bit Sound Mode (3310 / CHIPS / OFF)">
           SFX: <span id="sound-state">3310</span>
         </button>
@@ -469,6 +480,40 @@
         </div>
       </section>
     </main>
+  </div>
+
+    <!-- Physical Nokia 3310 Keypad (Visible when 3310 BODY is ON) -->
+    <section id="nokia-keypad" class="nokia-keypad" aria-label="Nokia 3310 Physical Keypad">
+      <div class="nokia-nav-row">
+        <button class="nokia-key nokia-fn-key" type="button" data-pad="C" title="C: New Round / Clear">
+          <span class="key-main">C</span>
+          <span class="key-sub">NEW</span>
+        </button>
+        <button class="nokia-key nokia-navi-key" type="button" data-pad="NAVI" title="Navi: Play / Replay / Start">
+          <span class="key-main">━━</span>
+          <span class="key-sub">NAVI / REPLAY</span>
+        </button>
+        <button class="nokia-key nokia-fn-key" type="button" data-pad="MENU" title="Menu: Return to Menu / Back">
+          <span class="key-main">◄►</span>
+          <span class="key-sub">MENU</span>
+        </button>
+      </div>
+
+      <div class="nokia-num-grid">
+        <button class="nokia-key" type="button" data-pad="1"><span class="key-main">1</span><span class="key-sub">oo</span></button>
+        <button class="nokia-key" type="button" data-pad="2"><span class="key-main">2</span><span class="key-sub">abc</span></button>
+        <button class="nokia-key" type="button" data-pad="3"><span class="key-main">3</span><span class="key-sub">def</span></button>
+        <button class="nokia-key" type="button" data-pad="4"><span class="key-main">4</span><span class="key-sub">ghi</span></button>
+        <button class="nokia-key" type="button" data-pad="5"><span class="key-main">5</span><span class="key-sub">jkl</span></button>
+        <button class="nokia-key" type="button" data-pad="6"><span class="key-main">6</span><span class="key-sub">mno</span></button>
+        <button class="nokia-key" type="button" data-pad="7"><span class="key-main">7</span><span class="key-sub">pqrs</span></button>
+        <button class="nokia-key" type="button" data-pad="8"><span class="key-main">8</span><span class="key-sub">tuv</span></button>
+        <button class="nokia-key" type="button" data-pad="9"><span class="key-main">9</span><span class="key-sub">wxyz</span></button>
+        <button class="nokia-key" type="button" data-pad="*" title="Cycle LCD Palette"><span class="key-main">*</span><span class="key-sub">PAL</span></button>
+        <button class="nokia-key" type="button" data-pad="0" title="Cycle Sound Mode"><span class="key-main">0</span><span class="key-sub">SFX</span></button>
+        <button class="nokia-key" type="button" data-pad="#" title="Share Card / Blitz"><span class="key-main">#</span><span class="key-sub">SHR</span></button>
+      </div>
+    </section>
   </div>
 
   <!-- Shareable Result / Streak Card Modal -->

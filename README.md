@@ -3,7 +3,7 @@
 A retro Nokia 3310 dot-matrix LCD inspired Tic-Tac-Toe web game built with vanilla HTML, CSS, JavaScript, and PeerJS WebRTC.
 
 ## Features
-- **Nokia 3310 Pixel LCD Aesthetic**: Dot-matrix pixel grid, skippable boot splash, reactive pixel mascot, streak-driven battery meter, giant pixel-block skyline landing page, and a 4-way palette cycler (**Lime**, **Night**, **Amber**, **Mono**).
+- **Nokia 3310 Pixel LCD Aesthetic & Clickable Handset Shell (`3310: ON / OFF`)**: Dot-matrix pixel grid, skippable boot splash, reactive pixel mascot, streak-driven battery meter, 4 LCD palettes (**Lime**, **Night**, **Amber**, **Mono**), and a toggleable **Nokia 3310 phone body** with clickable **`1–9`**, **`*`**, **`0`**, **`#`**, **`C`**, **`NAVI`**, and **`MENU`** keys playing authentic dual-tone DTMF keypad tones.
 - **Three Game Modes**:
   - **1V1 Local Duel**: Pass-and-play two-player mode.
   - **VS AI (CPU)**: Single-player against the 3310 CPU with **Easy**, **Medium**, and **Hard (Minimax)** difficulty levels, X/O side selection, and retro CPU quips.
