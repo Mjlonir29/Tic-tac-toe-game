@@ -681,7 +681,8 @@ input {
 .streak-pill.hot-streak {
   background: var(--lcd-inverted-bg);
   color: var(--lcd-inverted-ink);
-  animation: blinkStep 0.8s steps(2) infinite;
+  box-shadow: 0 0 0 2px var(--lcd-accent-red);
+  animation: hotStreakPulse 0.9s steps(2) infinite;
 }
 
 /* Scoreboard */
@@ -1026,6 +1027,11 @@ input {
 @keyframes blinkStep {
   0%, 49% { opacity: 1; }
   50%, 100% { opacity: 0.15; }
+}
+
+@keyframes hotStreakPulse {
+  0%, 49% { box-shadow: 0 0 0 2px var(--lcd-accent-red); }
+  50%, 100% { box-shadow: 0 0 0 2px transparent; }
 }
 
 @keyframes expiringBlink {
@@ -1551,12 +1557,26 @@ body.phone-shell-on .app-shell {
   max-height: 430px;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lcd-ink) var(--lcd-bg-dim);
   border: 8px solid #8a96a8;
   border-radius: 16px;
   background-color: var(--lcd-bg);
   box-shadow:
     inset 0 0 16px rgba(0, 0, 0, 0.25),
     0 4px 0 #111722;
+}
+
+body.phone-shell-on .app-shell::-webkit-scrollbar {
+  width: 6px;
+}
+
+body.phone-shell-on .app-shell::-webkit-scrollbar-track {
+  background: var(--lcd-bg-dim);
+}
+
+body.phone-shell-on .app-shell::-webkit-scrollbar-thumb {
+  background: var(--lcd-ink);
 }
 
 body.phone-shell-on .lcd-grid-overlay,
@@ -1643,7 +1663,7 @@ body.phone-shell-on .arena-controls {
   gap: 6px;
 }
 
-body.phone-shell-on .arena-controls #next-round-btn {
+body.phone-shell-on .arena-controls:has(#replay-round-btn.hidden) #next-round-btn {
   grid-column: 1 / -1;
 }
 
@@ -1965,8 +1985,11 @@ body.phone-shell-on .nokia-keypad {
   }
 
   .arena-controls #next-round-btn {
-    grid-column: 1 / -1;
     min-height: 44px;
+  }
+
+  .arena-controls:has(#replay-round-btn.hidden) #next-round-btn {
+    grid-column: 1 / -1;
   }
 
   .arena-controls .pixel-action-btn,
