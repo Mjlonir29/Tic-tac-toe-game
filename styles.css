@@ -71,6 +71,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  min-height: 100dvh;
   background-color: var(--lcd-bg);
   color: var(--lcd-ink);
   font-family: var(--font-pixel);
@@ -78,6 +79,13 @@ body {
   transition: background-color 0.25s steps(4), color 0.25s steps(4);
   -webkit-font-smoothing: none;
   image-rendering: pixelated;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+input {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Dot-Matrix Pixel Grid & CRT Vignette */
@@ -122,6 +130,7 @@ body {
   position: relative;
   z-index: 10;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -135,7 +144,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 18px;
+  padding: 12px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
   border-bottom: 4px solid var(--lcd-ink);
   background: var(--lcd-bg);
 }
@@ -1467,6 +1476,7 @@ body {
 
 .nokia-device {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -1623,8 +1633,18 @@ body.phone-shell-on .score-value {
 
 body.phone-shell-on .pixel-action-btn,
 body.phone-shell-on .pixel-secondary-btn {
-  font-size: 0.56rem;
-  padding: 8px 10px;
+  font-size: 0.54rem;
+  padding: 8px 8px;
+}
+
+body.phone-shell-on .arena-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body.phone-shell-on .arena-controls #next-round-btn {
+  grid-column: 1 / -1;
 }
 
 /* Physical Nokia Keypad */
@@ -1740,27 +1760,306 @@ body.phone-shell-on .nokia-keypad {
   }
 }
 
-@media (max-width: 600px) {
-  .hud-bar {
-    padding: 10px 10px;
+@media (max-width: 680px) {
+  body:not(.phone-shell-on) .hud-bar {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    gap: 8px;
   }
 
-  .hud-tag {
+  body:not(.phone-shell-on) .hud-tag {
     display: none;
   }
 
-  .mode-grid,
-  .level-grid {
-    grid-template-columns: 1fr;
+  body:not(.phone-shell-on) .hud-right {
+    flex: 1 0 100%;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 2px dashed var(--lcd-ghost);
+    gap: 6px;
   }
 
-  .pixel-action-btn,
-  .pixel-secondary-btn {
+  body:not(.phone-shell-on) .hud-right .hud-btn {
+    flex: 1;
+    text-align: center;
+    padding: 8px 6px;
+    min-height: 36px;
+    font-size: 0.52rem;
+  }
+
+  body:not(.phone-shell-on) .hud-center .hud-btn {
+    min-height: 36px;
+    padding: 7px 10px;
+    font-size: 0.56rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .hero-stage {
+    padding: 14px 12px 8px;
+    gap: 12px;
+  }
+
+  .hero-digits {
+    font-size: clamp(1.7rem, 8.5vw, 2.5rem);
+    letter-spacing: 2px;
+  }
+
+  .phone-emblem {
+    width: 48px;
+  }
+
+  .hero-subtitle-bar {
     width: 100%;
+    justify-content: center;
+    font-size: 0.5rem;
+    line-height: 1.45;
+    padding: 8px 10px;
+  }
+
+  .modifiers-bar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .modifier-group {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .mod-label {
+    min-width: 48px;
+    font-size: 0.55rem;
+  }
+
+  .mod-btn {
+    flex: 1;
+    min-height: 38px;
+    padding: 7px 8px;
+    font-size: 0.54rem;
+    text-align: center;
+  }
+
+  .pixel-tag-input {
+    flex: 1;
+    max-width: 72px;
+    min-height: 38px;
+    font-size: 16px;
+    padding: 6px 4px;
+  }
+
+  .pixel-input {
+    font-size: 16px;
+    min-height: 40px;
+  }
+
+  .pixel-card-btn {
+    padding: 14px;
+    gap: 7px;
+  }
+
+  .card-title {
+    font-size: 0.95rem;
+  }
+
+  .card-desc {
+    font-size: 1.2rem;
+  }
+
+  .mode-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .level-grid {
+    gap: 7px;
+  }
+
+  .level-btn {
+    padding: 10px 4px;
+    min-height: 76px;
+  }
+
+  .lvl-name {
+    font-size: 0.58rem;
   }
 
   .side-and-launch {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .side-and-launch .pixel-action-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .arena-layout {
+    padding: 10px 12px max(18px, env(safe-area-inset-bottom));
+    gap: 9px;
+  }
+
+  .arena-top-strip {
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.5rem;
+  }
+
+  .mode-pill,
+  .rule-pill,
+  .streak-pill,
+  .round-pill {
+    padding: 5px 7px;
+  }
+
+  .scoreboard-panel {
+    gap: 7px;
+  }
+
+  .score-box {
+    padding: 8px 4px;
+  }
+
+  .score-label {
+    font-size: 0.48rem;
+  }
+
+  .score-value {
+    font-size: 1.2rem;
+  }
+
+  .session-subbar {
+    font-size: 1.02rem;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .status-banner {
+    padding: 10px 8px;
+    font-size: 0.62rem;
+    line-height: 1.4;
+  }
+
+  .board-frame {
+    width: min(336px, 90vw);
+    padding: 8px;
+    border-width: 5px;
+    box-shadow: 6px 6px 0 var(--lcd-ink);
+  }
+
+  .board-grid {
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .cell.expiring-mark::before {
+    font-size: 0.78rem;
+  }
+
+  .arena-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .arena-controls #next-round-btn {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
+
+  .arena-controls .pixel-action-btn,
+  .arena-controls .pixel-secondary-btn {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 8px;
+    font-size: 0.58rem;
+  }
+
+  .arena-ai-bar {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .retro-footer {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+
+  .footer-link-btn {
+    min-height: 34px;
+    padding: 6px 10px;
+  }
+}
+
+@media (max-width: 520px) {
+  .badges-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cup-tracker {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .cup-title {
+    order: -1;
+    width: 100%;
+    padding-bottom: 4px;
+    border-bottom: 1px dashed currentColor;
+  }
+
+  .modal-actions {
+    flex-direction: column;
+  }
+
+  .modal-actions > button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  body.phone-shell-on {
+    padding: 8px 6px;
+  }
+
+  body.phone-shell-on .nokia-device {
+    width: 100%;
+    max-width: 410px;
+    border-radius: 34px 34px 48px 48px;
+    padding: 10px 10px 16px;
+    gap: 8px;
+  }
+
+  body.phone-shell-on .app-shell {
+    min-height: 270px;
+    max-height: 48dvh;
+    border-width: 6px;
+  }
+
+  body.phone-shell-on .board-frame {
+    width: min(210px, 60vw);
+    padding: 6px;
+  }
+
+  body.phone-shell-on .nokia-keypad {
+    padding: 8px 6px 4px;
+    gap: 7px;
+  }
+
+  body.phone-shell-on .nokia-num-grid {
+    gap: 6px 8px;
+  }
+
+  body.phone-shell-on .nokia-key {
+    min-height: 42px;
+    padding: 6px 4px;
+  }
+}
+
+@media (max-width: 360px) {
+  .level-grid {
+    grid-template-columns: 1fr;
   }
 }
