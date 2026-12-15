@@ -347,6 +347,8 @@ const dom = {
   badgesCount: document.getElementById('badges-count'),
   shellToggle: document.getElementById('shell-toggle'),
   shellState: document.getElementById('shell-state'),
+  naviKeyMain: document.getElementById('navi-key-main'),
+  naviKeySub: document.getElementById('navi-key-sub'),
   nokiaKeys: document.querySelectorAll('.nokia-key'),
   soundToggle: document.getElementById('sound-toggle'),
   soundState: document.getElementById('sound-state'),
@@ -580,11 +582,26 @@ function loadPrefs() {
   } catch (_) {}
 }
 
+function updateNaviKeyLabel() {
+  if (!dom.naviKeyMain || !dom.naviKeySub) return;
+  if (state.screen === 'landing') {
+    dom.naviKeyMain.textContent = 'PLAY';
+    dom.naviKeySub.textContent = 'START MATCH';
+  } else if (state.gameOver && state.lastRoundMoves.length > 0) {
+    dom.naviKeyMain.textContent = 'REPLAY';
+    dom.naviKeySub.textContent = 'WATCH ROUND';
+  } else {
+    dom.naviKeyMain.textContent = 'NEW';
+    dom.naviKeySub.textContent = 'RESET ROUND';
+  }
+}
+
 function applyPhoneShell(enabled) {
   state.shellEnabled = Boolean(enabled);
   dom.body.classList.toggle('phone-shell-on', state.shellEnabled);
   dom.shellState.textContent = state.shellEnabled ? 'ON' : 'OFF';
   dom.shellToggle.setAttribute('aria-pressed', String(state.shellEnabled));
+  updateNaviKeyLabel();
   savePrefs();
 }
 
@@ -1134,12 +1151,14 @@ function showScreen(target, { fromPopState = false } = {}) {
     dom.gameScreen.classList.remove('active-screen');
     dom.landingScreen.classList.add('active-screen');
     updateLandingSessionBar();
+    updateNaviKeyLabel();
   } else {
     if (!fromPopState) {
       window.history.pushState({ screen: 'game', modal: null }, '', window.location.pathname + window.location.search);
     }
     dom.landingScreen.classList.remove('active-screen');
     dom.gameScreen.classList.add('active-screen');
+    updateNaviKeyLabel();
   }
 }
 
@@ -1274,6 +1293,7 @@ function updateScoreboardUI(bumpedBox = null) {
 
   updateCupUI();
   updateBadgesHUD();
+  updateNaviKeyLabel();
   updateBatteryMeter();
 
   if (bumpedBox) {

@@ -1585,9 +1585,20 @@ body.phone-shell-on .lcd-vignette {
 }
 
 body.phone-shell-on .hud-bar {
-  padding: 8px 8px;
+  padding: 6px 8px;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+/* Hide redundant HUD & Arena buttons in Phone View since physical keypad handles MENU/SOUND/THEME/NEW/REPLAY/SHARE */
+body.phone-shell-on #menu-btn,
+body.phone-shell-on #sound-toggle,
+body.phone-shell-on #backlight-toggle,
+body.phone-shell-on .arena-controls #next-round-btn,
+body.phone-shell-on .arena-controls #replay-round-btn,
+body.phone-shell-on .arena-controls #share-card-btn,
+body.phone-shell-on .arena-controls #switch-mode-btn {
+  display: none !important;
 }
 
 body.phone-shell-on .hud-tag {
@@ -1636,15 +1647,38 @@ body.phone-shell-on .card-title {
 }
 
 body.phone-shell-on .arena-layout {
-  padding: 10px 10px 14px;
-  gap: 8px;
+  padding: 8px 8px 10px;
+  gap: 6px;
+}
+
+body.phone-shell-on .arena-top-strip {
+  font-size: 0.48rem;
+  gap: 4px;
+}
+
+body.phone-shell-on .mode-pill,
+body.phone-shell-on .rule-pill,
+body.phone-shell-on .streak-pill,
+body.phone-shell-on .round-pill {
+  padding: 4px 6px;
+  border-width: 2px;
+}
+
+body.phone-shell-on .score-box {
+  padding: 5px 4px;
+  border-width: 3px;
+}
+
+body.phone-shell-on .status-banner {
+  padding: 7px 6px;
+  font-size: 0.56rem;
 }
 
 body.phone-shell-on .board-frame {
-  width: min(230px, 66vw);
-  padding: 8px;
+  width: min(215px, 60vw);
+  padding: 6px;
   border-width: 4px;
-  box-shadow: 5px 5px 0 var(--lcd-ink);
+  box-shadow: 4px 4px 0 var(--lcd-ink);
 }
 
 body.phone-shell-on .score-value {
@@ -1732,16 +1766,20 @@ body.phone-shell-on .nokia-keypad {
   color: #131c29;
 }
 
+.nokia-util-key .key-main {
+  font-size: 0.54rem;
+}
+
 .key-main {
-  font-size: 0.8rem;
-  line-height: 1;
+  font-size: 0.74rem;
+  line-height: 1.05;
 }
 
 .key-sub {
   font-family: var(--font-lcd);
-  font-size: 0.9rem;
+  font-size: 0.96rem;
   line-height: 1;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
 /* ==========================================================================
